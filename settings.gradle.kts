@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Kirmada"
 include(":app")
+include(":core")

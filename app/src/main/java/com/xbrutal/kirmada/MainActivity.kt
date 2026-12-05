@@ -6,21 +6,28 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import com.xbrutal.kirmada.ui.browse.BrowseScreen
+import com.xbrutal.kirmada.ui.browse.BrowseSidebar
+import com.xbrutal.kirmada.ui.components.FloatingNavigationDock
+import com.xbrutal.kirmada.ui.downloads.DownloadsScreen
+import com.xbrutal.kirmada.ui.home.HomeScreen
+import com.xbrutal.kirmada.ui.more.MoreScreen
+import com.xbrutal.kirmada.ui.navigation.MainDestination
+import com.xbrutal.kirmada.ui.state.rememberAppState
 import com.xbrutal.kirmada.ui.theme.KirmadaTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,55 +44,73 @@ class MainActivity : ComponentActivity() {
 @PreviewScreenSizes
 @Composable
 fun KirmadaApp() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
+    val appState = rememberAppState()
+    var currentDestination by rememberSaveable { mutableStateOf(MainDestination.HOME) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val coroutineScope = rememberCoroutineScope()
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            AppDestinations.entries.forEach {
-                item(
-                    icon = {
-                        Icon(
-                            painterResource(it.icon),
-                            contentDescription = it.label
-                        )
-                    },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
-                )
-            }
-        }
-    ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Greeting(
-                name = "Android",
-                modifier = Modifier.padding(innerPadding)
+    val openSidebar: () -> Unit = {
+        coroutineScope.launch { drawerState.open() }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = true,
+        drawerContent = {
+            BrowseSidebar(
+                appState = appState,
+                onShortcutSelect = { _ ->
+                    currentDestination = MainDestination.BROWSE
+                },
+                onCloseDrawer = {
+                    coroutineScope.launch { drawerState.close() }
+                }
             )
         }
-    }
-}
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = {
+                FloatingNavigationDock(
+                    currentDestination = currentDestination,
+                    onDestinationSelect = { currentDestination = it }
+                )
+            }
+        ) { innerPadding ->
+            val contentModifier = Modifier.padding(innerPadding)
 
-enum class AppDestinations(
-    val label: String,
-    val icon: Int,
-) {
-    HOME("Home", R.drawable.ic_home),
-    FAVORITES("Favorites", R.drawable.ic_favorite),
-    PROFILE("Profile", R.drawable.ic_account_box),
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    KirmadaTheme {
-        Greeting("Android")
+            when (currentDestination) {
+                MainDestination.HOME -> {
+                    HomeScreen(
+                        appState = appState,
+                        onOpenSidebar = openSidebar,
+                        onItemClick = {},
+                        modifier = contentModifier
+                    )
+                }
+                MainDestination.BROWSE -> {
+                    BrowseScreen(
+                        appState = appState,
+                        onOpenSidebar = openSidebar,
+                        onMangaSelect = {},
+                        modifier = contentModifier
+                    )
+                }
+                MainDestination.DOWNLOADS -> {
+                    DownloadsScreen(
+                        appState = appState,
+                        onOpenSidebar = openSidebar,
+                        modifier = contentModifier
+                    )
+                }
+                MainDestination.MORE -> {
+                    MoreScreen(
+                        appState = appState,
+                        onOpenSidebar = openSidebar,
+                        modifier = contentModifier
+                    )
+                }
+            }
+        }
     }
 }
