@@ -2,6 +2,7 @@ package com.xbrutal.kirmada
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,18 +14,22 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.ui.browse.BrowseScreen
 import com.xbrutal.kirmada.ui.browse.BrowseSidebar
 import com.xbrutal.kirmada.ui.components.FloatingNavigationDock
+import com.xbrutal.kirmada.ui.details.MangaDetailsScreen
 import com.xbrutal.kirmada.ui.downloads.DownloadsScreen
 import com.xbrutal.kirmada.ui.home.HomeScreen
 import com.xbrutal.kirmada.ui.more.MoreScreen
 import com.xbrutal.kirmada.ui.navigation.MainDestination
+import com.xbrutal.kirmada.ui.reader.MangaReaderScreen
 import com.xbrutal.kirmada.ui.state.rememberAppState
 import com.xbrutal.kirmada.ui.theme.KirmadaTheme
 import kotlinx.coroutines.launch
@@ -46,6 +51,8 @@ class MainActivity : ComponentActivity() {
 fun KirmadaApp() {
     val appState = rememberAppState()
     var currentDestination by rememberSaveable { mutableStateOf(MainDestination.HOME) }
+    var selectedManga by remember { mutableStateOf<Manga?>(null) }
+    var selectedChapter by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
 
@@ -53,62 +60,96 @@ fun KirmadaApp() {
         coroutineScope.launch { drawerState.open() }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = true,
-        drawerContent = {
-            BrowseSidebar(
-                appState = appState,
-                onShortcutSelect = { _ ->
-                    currentDestination = MainDestination.BROWSE
-                },
-                onCloseDrawer = {
-                    coroutineScope.launch { drawerState.close() }
-                }
-            )
+    // System Back Handler logic: Handles Reader, Details, Drawer, and non-Home tabs
+    val shouldHandleBack = selectedChapter != null || selectedManga != null || drawerState.isOpen || currentDestination != MainDestination.HOME
+
+    BackHandler(enabled = shouldHandleBack) {
+        when {
+            selectedChapter != null -> {
+                selectedChapter = null
+            }
+            selectedManga != null -> {
+                selectedManga = null
+            }
+            drawerState.isOpen -> {
+                coroutineScope.launch { drawerState.close() }
+            }
+            currentDestination != MainDestination.HOME -> {
+                currentDestination = MainDestination.HOME
+            }
         }
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            bottomBar = {
-                FloatingNavigationDock(
-                    currentDestination = currentDestination,
-                    onDestinationSelect = { currentDestination = it }
+    }
+
+    if (selectedChapter != null && selectedManga != null) {
+        MangaReaderScreen(
+            manga = selectedManga!!,
+            chapterTitle = selectedChapter!!,
+            onBackClick = { selectedChapter = null }
+        )
+    } else if (selectedManga != null) {
+        MangaDetailsScreen(
+            manga = selectedManga!!,
+            onBackClick = { selectedManga = null },
+            onChapterClick = { chName -> selectedChapter = chName }
+        )
+    } else {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = true,
+            drawerContent = {
+                BrowseSidebar(
+                    appState = appState,
+                    onShortcutSelect = { _ ->
+                        currentDestination = MainDestination.BROWSE
+                    },
+                    onCloseDrawer = {
+                        coroutineScope.launch { drawerState.close() }
+                    }
                 )
             }
-        ) { innerPadding ->
-            val contentModifier = Modifier.padding(innerPadding)
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                bottomBar = {
+                    FloatingNavigationDock(
+                        currentDestination = currentDestination,
+                        onDestinationSelect = { currentDestination = it }
+                    )
+                }
+            ) { innerPadding ->
+                val contentModifier = Modifier.padding(innerPadding)
 
-            when (currentDestination) {
-                MainDestination.HOME -> {
-                    HomeScreen(
-                        appState = appState,
-                        onOpenSidebar = openSidebar,
-                        onItemClick = {},
-                        modifier = contentModifier
-                    )
-                }
-                MainDestination.BROWSE -> {
-                    BrowseScreen(
-                        appState = appState,
-                        onOpenSidebar = openSidebar,
-                        onMangaSelect = {},
-                        modifier = contentModifier
-                    )
-                }
-                MainDestination.DOWNLOADS -> {
-                    DownloadsScreen(
-                        appState = appState,
-                        onOpenSidebar = openSidebar,
-                        modifier = contentModifier
-                    )
-                }
-                MainDestination.MORE -> {
-                    MoreScreen(
-                        appState = appState,
-                        onOpenSidebar = openSidebar,
-                        modifier = contentModifier
-                    )
+                when (currentDestination) {
+                    MainDestination.HOME -> {
+                        HomeScreen(
+                            appState = appState,
+                            onOpenSidebar = openSidebar,
+                            onMangaSelect = { manga -> selectedManga = manga },
+                            modifier = contentModifier
+                        )
+                    }
+                    MainDestination.BROWSE -> {
+                        BrowseScreen(
+                            appState = appState,
+                            onOpenSidebar = openSidebar,
+                            onMangaSelect = { manga -> selectedManga = manga },
+                            modifier = contentModifier
+                        )
+                    }
+                    MainDestination.DOWNLOADS -> {
+                        DownloadsScreen(
+                            appState = appState,
+                            onOpenSidebar = openSidebar,
+                            modifier = contentModifier
+                        )
+                    }
+                    MainDestination.MORE -> {
+                        MoreScreen(
+                            appState = appState,
+                            onOpenSidebar = openSidebar,
+                            modifier = contentModifier
+                        )
+                    }
                 }
             }
         }

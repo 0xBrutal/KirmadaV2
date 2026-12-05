@@ -125,7 +125,7 @@ fun ModeSwitcherHeader(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(backgroundColor)
-                                    .clickable { appState.contentMode = mode }
+                                    .clickable { appState.updateContentMode(mode) }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {

@@ -1,6 +1,7 @@
 package com.xbrutal.core.Manga;
 
 import java.util.List;
+import java.util.Map;
 
 public class Manga {
     private final String title;
@@ -39,6 +40,7 @@ public class Manga {
     private List<String> genres;
     private boolean isNSFW;
     private boolean isOFFLINE;
+    private Map<String, String> chapters;
 
     public MangaType getType() {
         return type;
@@ -102,5 +104,13 @@ public class Manga {
 
     public void setOFFLINE(boolean OFFLINE) {
         isOFFLINE = OFFLINE;
+    }
+
+    public Map<String, String> getChapters() {
+        return chapters;
+    }
+
+    public void setChapters(Map<String, String> chapters) {
+        this.chapters = chapters;
     }
 }

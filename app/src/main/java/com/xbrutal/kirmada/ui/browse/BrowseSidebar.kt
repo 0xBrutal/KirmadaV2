@@ -2,7 +2,6 @@ package com.xbrutal.kirmada.ui.browse
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -46,7 +45,6 @@ data class ShortcutItem(
     val filterKey: String
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowseSidebar(
     appState: AppState,
@@ -148,7 +146,7 @@ fun BrowseSidebar(
                     label = { Text(text = source.name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     selected = selected,
                     onClick = {
-                        appState.selectedSource = source
+                        appState.updateSelectedSource(source)
                         onCloseDrawer()
                     },
                     modifier = Modifier.padding(vertical = 2.dp)

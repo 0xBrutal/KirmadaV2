@@ -1,8 +1,6 @@
 package com.xbrutal.kirmada.ui.downloads
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,16 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,16 +30,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Manga.Sources
+import com.xbrutal.kirmada.ui.components.MangaCard
+import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.state.AppState
 
-data class DownloadedTitle(
-    val id: String,
-    val title: String,
+data class DownloadRecord(
+    val manga: Manga,
     val chapterCount: Int,
-    val totalSizeMB: Float,
-    val source: String
+    val totalSizeMB: Float
 )
 
 @Composable
@@ -55,9 +50,9 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val downloadedTitles = listOf(
-        DownloadedTitle("1", "Solo Leveling", 179, 1240.5f, "ATSU"),
-        DownloadedTitle("2", "Jujutsu Kaisen", 50, 420.0f, "ATSU"),
-        DownloadedTitle("3", "Tower of God", 120, 980.2f, "ATSU")
+        DownloadRecord(Manga("Solo Leveling", "", "", Sources.ATSU), 179, 1240.5f),
+        DownloadRecord(Manga("Jujutsu Kaisen", "", "", Sources.ATSU), 50, 420.0f),
+        DownloadRecord(Manga("Tower of God", "", "", Sources.ATSU), 120, 980.2f)
     )
 
     Column(
@@ -172,59 +167,14 @@ fun DownloadsScreen(
                 )
             }
 
-            items(downloadedTitles, key = { it.id }) { item ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp, 65.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = item.title.take(2).uppercase(),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${item.chapterCount} chapters • ${item.totalSizeMB} MB",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.Default.DownloadDone,
-                            contentDescription = "Downloaded",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+            items(downloadedTitles, key = { it.manga.title }) { item ->
+                MangaCard(
+                    manga = item.manga,
+                    variant = MangaCardVariant.COMPACT,
+                    downloadedChapterCount = item.chapterCount,
+                    downloadedSizeMB = item.totalSizeMB,
+                    onClick = {}
+                )
             }
         }
     }
