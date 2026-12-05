@@ -1,33 +1,49 @@
 package com.xbrutal.kirmada.ui.more
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.state.AppState
 
@@ -37,6 +53,8 @@ fun MoreScreen(
     onOpenSidebar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showDnsDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier.fillMaxSize()
     ) {
@@ -48,7 +66,7 @@ fun MoreScreen(
         ) {
             item {
                 Text(
-                    text = "SAFETY & PRIVACY",
+                    text = "SAFETY & NETWORK",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -69,6 +87,19 @@ fun MoreScreen(
                     icon = Icons.Default.Shield,
                     checked = appState.isNsfwEnabled,
                     onCheckedChange = { appState.toggleNsfw() }
+                )
+
+                val dnsSubtitle = when (appState.dnsOption) {
+                    DNSOptions.SYSTEM -> "System Default DNS"
+                    DNSOptions.GOOGLE -> "Google DNS over HTTPS (8.8.8.8)"
+                    DNSOptions.CLOUDFLARE -> "Cloudflare DNS over HTTPS (1.1.1.1)"
+                }
+
+                SettingSimpleItem(
+                    title = "DNS over HTTPS / Resolver",
+                    subtitle = dnsSubtitle,
+                    icon = Icons.Default.Dns,
+                    onClick = { showDnsDialog = true }
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -120,6 +151,75 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    // DNS Selection Dialog
+    if (showDnsDialog) {
+        AlertDialog(
+            onDismissRequest = { showDnsDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Dns,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "Select DNS Resolver",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                ) {
+                    DNSOptions.entries.forEach { option ->
+                        val optionText = when (option) {
+                            DNSOptions.SYSTEM -> "System Default"
+                            DNSOptions.GOOGLE -> "Google DoH (8.8.8.8)"
+                            DNSOptions.CLOUDFLARE -> "Cloudflare DoH (1.1.1.1)"
+                        }
+
+                        val isSelected = appState.dnsOption == option
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = {
+                                        appState.updateDnsOption(option)
+                                        showDnsDialog = false
+                                    },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null
+                            )
+                            Text(
+                                text = optionText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDnsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 
@@ -180,12 +280,14 @@ fun SettingToggleItem(
 fun SettingSimpleItem(
     title: String,
     subtitle: String,
-    icon: ImageVector
+    icon: ImageVector,
+    onClick: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {

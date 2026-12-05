@@ -10,6 +10,11 @@ material = "1.14.0"
 subsamplingScaleImageView = "3.10.0"
 coil = "2.7.0"
 
+jsoup-ver = "1.24.1"
+okhttp-ver = "5.5.1"
+
+gson-ver = "2.15.0"
+
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
@@ -25,6 +30,10 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 subsampling-scale-image-view = { group = "com.davemorrissey.labs", name = "subsampling-scale-image-view-androidx", version.ref = "subsamplingScaleImageView" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup-ver" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp-ver"}
+okhttp-dns = { group = "com.squareup.okhttp3", name = "okhttp-dnsoverhttps", version.ref = "okhttp-ver"}
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson-ver"}
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -2,9 +2,10 @@ package com.xbrutal.kirmada.data.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.xbrutal.core.Manga.Sources
-import com.xbrutal.kirmada.ui.state.ContentMode
 import androidx.core.content.edit
+import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Utils.DNSOptions
+import com.xbrutal.kirmada.ui.state.ContentMode
 
 class AppPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("kirmada_prefs", Context.MODE_PRIVATE)
@@ -14,6 +15,7 @@ class AppPreferences(context: Context) {
         private const val KEY_NSFW = "key_nsfw"
         private const val KEY_CONTENT_MODE = "key_content_mode"
         private const val KEY_SOURCE = "key_source"
+        private const val KEY_DNS_OPTION = "key_dns_option"
     }
 
     var isIncognito: Boolean
@@ -45,4 +47,15 @@ class AppPreferences(context: Context) {
             }
         }
         set(value) = prefs.edit { putString(KEY_SOURCE, value.name) }
+
+    var dnsOption: DNSOptions
+        get() {
+            val name = prefs.getString(KEY_DNS_OPTION, DNSOptions.SYSTEM.name)
+            return try {
+                DNSOptions.valueOf(name ?: DNSOptions.SYSTEM.name)
+            } catch (_: Exception) {
+                DNSOptions.SYSTEM
+            }
+        }
+        set(value) = prefs.edit { putString(KEY_DNS_OPTION, value.name) }
 }

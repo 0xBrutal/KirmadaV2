@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 
 enum class ContentMode(val label: String) {
@@ -28,6 +29,9 @@ class AppState(private val preferences: AppPreferences? = null) {
     var selectedSource by mutableStateOf(preferences?.selectedSource ?: Sources.ATSU)
         private set
 
+    var dnsOption by mutableStateOf(preferences?.dnsOption ?: DNSOptions.SYSTEM)
+        private set
+
     var activeFilter by mutableStateOf("Trending")
     var selectedGenre by mutableStateOf<String?>(null)
 
@@ -39,6 +43,11 @@ class AppState(private val preferences: AppPreferences? = null) {
     fun updateSelectedSource(source: Sources) {
         selectedSource = source
         preferences?.selectedSource = source
+    }
+
+    fun updateDnsOption(dns: DNSOptions) {
+        dnsOption = dns
+        preferences?.dnsOption = dns
     }
 
     fun toggleIncognito() {

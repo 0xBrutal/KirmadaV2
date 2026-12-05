@@ -16,10 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,10 +52,9 @@ fun BrowseSidebar(
     modifier: Modifier = Modifier
 ) {
     val shortcuts = listOf(
-        ShortcutItem("Top 10", Icons.Default.FormatListNumbered, "Top 10"),
-        ShortcutItem("Trending Now", Icons.AutoMirrored.Filled.TrendingUp, "Trending"),
-        ShortcutItem("Most Viewed", Icons.Default.Star, "Most Viewed"),
-        ShortcutItem("Favorites", Icons.Default.Favorite, "Favorites")
+        ShortcutItem("Trending", Icons.AutoMirrored.Filled.TrendingUp, "Trending"),
+        ShortcutItem("Hot Updates", Icons.Default.Whatshot, "Hot Updates"),
+        ShortcutItem("Favourites", Icons.Default.Favorite, "Favourites")
     )
 
     val genres = listOf(
