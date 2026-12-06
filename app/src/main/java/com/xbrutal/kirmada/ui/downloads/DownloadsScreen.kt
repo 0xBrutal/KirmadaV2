@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadForOffline
@@ -167,7 +167,12 @@ fun DownloadsScreen(
                 )
             }
 
-            items(downloadedTitles, key = { it.manga.title }) { item ->
+            itemsIndexed(downloadedTitles, key = { index, item ->
+                val baseKey = item.manga.id.takeIf { !it.isNullOrBlank() }
+                    ?: item.manga.url.takeIf { !it.isNullOrBlank() }
+                    ?: item.manga.title
+                "${baseKey}_$index"
+            }) { _, item ->
                 MangaCard(
                     manga = item.manga,
                     variant = MangaCardVariant.COMPACT,

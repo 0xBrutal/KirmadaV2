@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -152,7 +152,12 @@ fun HomeScreen(
                 )
             }
 
-            items(records, key = { it.manga.title }) { record ->
+            itemsIndexed(records, key = { index, record ->
+                val baseKey = record.manga.id.takeIf { !it.isNullOrBlank() }
+                    ?: record.manga.url.takeIf { !it.isNullOrBlank() }
+                    ?: record.manga.title
+                "${baseKey}_$index"
+            }) { _, record ->
                 MangaCard(
                     manga = record.manga,
                     variant = MangaCardVariant.GRID,

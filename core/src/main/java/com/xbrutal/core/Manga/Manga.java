@@ -18,7 +18,7 @@ public class Manga {
         this.src = src;
     }
 
-    private String getId(){
+    public String getId() {
         return id;
     }
 

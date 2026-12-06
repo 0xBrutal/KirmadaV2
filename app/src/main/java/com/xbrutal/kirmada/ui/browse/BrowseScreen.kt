@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,6 +83,10 @@ fun BrowseScreen(
     val filteredList = remember(uiState.mangas, appState.isNsfwEnabled) {
         uiState.mangas.filter { item ->
             appState.isNsfwEnabled || !item.isNSFW
+        }.distinctBy { item ->
+            item.id.takeIf { !it.isNullOrBlank() }
+                ?: item.url.takeIf { !it.isNullOrBlank() }
+                ?: item.title
         }
     }
 
@@ -277,7 +281,12 @@ fun BrowseScreen(
             }
         } else {
             // Results Grid Items
-            items(filteredList, key = { it.title }) { item ->
+            itemsIndexed(filteredList, key = { index, item ->
+                val baseKey = item.id.takeIf { !it.isNullOrBlank() }
+                    ?: item.url.takeIf { !it.isNullOrBlank() }
+                    ?: item.title
+                "${baseKey}_$index"
+            }) { _, item ->
                 MangaCard(
                     manga = item,
                     variant = MangaCardVariant.GRID,
