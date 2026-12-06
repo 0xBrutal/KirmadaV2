@@ -1,5 +1,6 @@
 package com.xbrutal.kirmada.ui.reader
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,10 +34,9 @@ fun NovelReaderView(
     fontSizeSp: Float = 16f,
     lineHeightSp: Float = 24f,
     themePreset: NovelThemePreset = NovelThemePreset.SEPIA,
+    scrollState: ScrollState, // Exposed for external progress tracking
     onTap: () -> Unit
 ) {
-    val scrollState = rememberScrollState()
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -48,21 +46,19 @@ fun NovelReaderView(
                 indication = null
             ) { onTap() }
     ) {
-        SelectionContainer {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 24.dp, vertical = 80.dp)
-            ) {
-                Text(
-                    text = novelText,
-                    fontSize = fontSizeSp.sp,
-                    lineHeight = lineHeightSp.sp,
-                    color = themePreset.textColor,
-                    fontFamily = FontFamily.Serif
-                )
-            }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 24.dp, vertical = 80.dp)
+        ) {
+            Text(
+                text = novelText,
+                fontSize = fontSizeSp.sp,
+                lineHeight = lineHeightSp.sp,
+                color = themePreset.textColor,
+                fontFamily = FontFamily.Serif
+            )
         }
     }
 }

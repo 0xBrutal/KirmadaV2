@@ -47,7 +47,6 @@ fun FloatingReaderControls(
     currentChapter: String,
     currentPage: Int,
     totalPages: Int,
-    scrollProgressText: String?, // e.g., "15 / 120" for webtoon/novel
     readerMode: ReaderMode,
     onPageChange: (Int) -> Unit,
     onPreviousChapter: () -> Unit,
@@ -68,24 +67,18 @@ fun FloatingReaderControls(
             )
         }
 
-        // Top Bar with Conditional Progress Subtitle
+        // Top Bar
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            // Determine subtitle text based on mode
-            val subtitleText = when (readerMode) {
-                ReaderMode.HORIZONTAL_PAGER -> currentChapter // Just chapter name for manga
-                else -> scrollProgressText ?: currentChapter // "Scrolled/Total" or fallback
-            }
-
             TopAppBar(
                 title = {
                     Column {
                         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(subtitleText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Text(currentChapter, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     }
                 },
                 navigationIcon = {
@@ -98,7 +91,7 @@ fun FloatingReaderControls(
             )
         }
 
-        // Bottom Dock: Simplified. No slider. Just Nav + Page Count (Manga Only)
+        // Bottom Dock
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
@@ -123,12 +116,10 @@ fun FloatingReaderControls(
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, "Previous", tint = MaterialTheme.colorScheme.primary)
                     }
 
-                    // Center Content: Conditional based on Mode
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        // Always show chapter title in bottom dock for context?
-                        // Or just page info? Let's keep chapter title small, page info prominent for manga.
                         Text(currentChapter, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
+                        // Only show page count for Manga
                         if (readerMode == ReaderMode.HORIZONTAL_PAGER) {
                             Text(
                                 "Page $currentPage / $totalPages",
@@ -137,7 +128,6 @@ fun FloatingReaderControls(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        // For Webtoon/Novel, we don't show page count here as per request
                     }
 
                     IconButton(onClick = {

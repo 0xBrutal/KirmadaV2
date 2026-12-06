@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
@@ -29,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -113,8 +115,9 @@ fun MangaReaderScreen(
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount })
     val webtoonListState = rememberLazyListState()
+    val novelScrollState = rememberScrollState()
 
-    // Sync Webtoon scroll to pager state for unified progress tracking
+    // Sync Webtoon scroll to pager state for unified navigation logic
     LaunchedEffect(webtoonListState, pagesList) {
         snapshotFlow { webtoonListState.firstVisibleItemIndex }
             .collect { index ->
@@ -127,19 +130,44 @@ fun MangaReaderScreen(
             }
     }
 
-    // Calculate Scroll Progress for Webtoon/Novel
-    val scrollProgressText by remember(webtoonListState, pagesList, uiState.readerMode) {
+    // Unified Progress Calculation
+    // Unified Progress Calculation
+    val progress by remember(pagerState, webtoonListState, novelScrollState, uiState.readerMode, pageCount) {
         derivedStateOf {
-            if (uiState.readerMode == ReaderMode.HORIZONTAL_PAGER) {
-                null // Handled by page number in controls
-            } else {
-                val totalItems = pagesList.size.coerceAtLeast(1)
-                val visibleItems = webtoonListState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
-                val firstVisible = webtoonListState.firstVisibleItemIndex
-                // Simple approximation: (firstVisible + 1) / total
-                // For smoother "scrolled" feel, we could use offset, but index is cleaner for "X/Y"
-                val current = (firstVisible + 1).coerceAtMost(totalItems)
-                "$current / $totalItems"
+            when (uiState.readerMode) {
+                ReaderMode.HORIZONTAL_PAGER -> {
+                    if (pageCount > 0) {
+                        ((pagerState.currentPage + pagerState.currentPageOffsetFraction + 1f) / pageCount).coerceIn(0f, 1f)
+                    } else 0f
+                }
+                ReaderMode.WEBTOON_VERTICAL -> {
+                    val layoutInfo = webtoonListState.layoutInfo
+                    val totalItems = layoutInfo.totalItemsCount
+                    if (totalItems == 0) return@derivedStateOf 0f
+
+                    // Estimate average item size from visible items
+                    val visibleItems = layoutInfo.visibleItemsInfo
+                    val avgItemSize = if (visibleItems.isNotEmpty()) {
+                        visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
+                    } else 1f
+
+                    // Total estimated content height
+                    val estimatedTotalHeight = avgItemSize * totalItems
+                    val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).coerceAtLeast(1)
+
+                    // Current scroll position in pixels
+                    val currentScrollPx = webtoonListState.firstVisibleItemIndex * avgItemSize +
+                            webtoonListState.firstVisibleItemScrollOffset
+
+                    // Max scrollable distance
+                    val maxScrollPx = (estimatedTotalHeight - viewportHeight).coerceAtLeast(1f)
+
+                    (currentScrollPx / maxScrollPx).coerceIn(0f, 1f)
+                }
+                ReaderMode.NOVEL_TEXT -> {
+                    val max = novelScrollState.maxValue.coerceAtLeast(1)
+                    (novelScrollState.value.toFloat() / max).coerceIn(0f, 1f)
+                }
             }
         }
     }
@@ -244,6 +272,7 @@ fun MangaReaderScreen(
                             novelText = novelText,
                             fontSizeSp = uiState.novelFontSize,
                             themePreset = uiState.novelTheme,
+                            scrollState = novelScrollState, // Pass scroll state for progress tracking
                             onTap = { viewModel.toggleControls() }
                         )
                     }
@@ -251,7 +280,13 @@ fun MangaReaderScreen(
             }
         }
 
-        // REMOVED: Top LinearProgressIndicator as requested
+        // RESTORED: Top Progress Bar (Smooth for all modes)
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.TopCenter),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        )
 
         FloatingReaderControls(
             visible = uiState.showControls,
@@ -259,8 +294,7 @@ fun MangaReaderScreen(
             currentChapter = activeChapterTitle,
             currentPage = pagerState.currentPage + 1,
             totalPages = pageCount,
-            scrollProgressText = scrollProgressText, // New param for Webtoon/Novel
-            readerMode = uiState.readerMode, // Needed to decide what to show
+            readerMode = uiState.readerMode,
             onPageChange = { targetPage ->
                 val idx = (targetPage - 1).coerceIn(0, pageCount - 1)
                 coroutineScope.launch {
