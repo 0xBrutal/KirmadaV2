@@ -8,24 +8,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class NovelThemePreset(
-    val backgroundColor: Color,
-    val textColor: Color
+    val backgroundColor: androidx.compose.ui.graphics.Color,
+    val textColor: androidx.compose.ui.graphics.Color
 ) {
-    LIGHT(Color(0xFFFFFFFF), Color(0xFF1C1B20)),
-    SEPIA(Color(0xFFF4ECD8), Color(0xFF5F4B32)),
-    DARK(Color(0xFF1E1E1E), Color(0xFFE0E0E0)),
-    NIGHT(Color(0xFF000000), Color(0xFFD4D4D4))
+    LIGHT(androidx.compose.ui.graphics.Color(0xFFFFFFFF), androidx.compose.ui.graphics.Color(0xFF1C1B20)),
+    SEPIA(androidx.compose.ui.graphics.Color(0xFFF4ECD8), androidx.compose.ui.graphics.Color(0xFF5F4B32)),
+    DARK(androidx.compose.ui.graphics.Color(0xFF1E1E1E), androidx.compose.ui.graphics.Color(0xFFE0E0E0)),
+    NIGHT(androidx.compose.ui.graphics.Color(0xFF000000), androidx.compose.ui.graphics.Color(0xFFD4D4D4))
 }
 
 @Composable
@@ -48,19 +48,21 @@ fun NovelReaderView(
                 indication = null
             ) { onTap() }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 80.dp)
-        ) {
-            Text(
-                text = novelText,
-                fontSize = fontSizeSp.sp,
-                lineHeight = lineHeightSp.sp,
-                color = themePreset.textColor,
-                fontFamily = FontFamily.Serif
-            )
+        SelectionContainer {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp, vertical = 80.dp)
+            ) {
+                Text(
+                    text = novelText,
+                    fontSize = fontSizeSp.sp,
+                    lineHeight = lineHeightSp.sp,
+                    color = themePreset.textColor,
+                    fontFamily = FontFamily.Serif
+                )
+            }
         }
     }
 }
