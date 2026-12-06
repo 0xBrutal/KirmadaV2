@@ -1,35 +1,57 @@
 package com.xbrutal.kirmada.ui.browse
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.kirmada.ui.components.MangaCard
@@ -42,38 +64,25 @@ fun BrowseScreen(
     appState: AppState,
     onOpenSidebar: () -> Unit,
     onMangaSelect: (Manga) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: BrowseViewModel = viewModel()
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
     val selectedSourceTab by remember(appState.selectedSource) { mutableStateOf(appState.selectedSource) }
 
-    val sampleMangaList = remember {
-        listOf(
-            Manga("Solo Leveling", "", "", Sources.ATSU).apply { rating = "4.9"; setGenres(listOf("Action", "Fantasy", "Manhwa")); isNSFW =
-                false },
-            Manga("Jujutsu Kaisen", "", "", Sources.ATSU).apply { rating = "4.8"; setGenres(listOf("Action", "Supernatural")); isNSFW =
-                false },
-            Manga("Chainsaw Man", "", "", Sources.ATSU).apply { rating = "4.7"; setGenres(listOf("Action", "Horror")); isNSFW =
-                true },
-            Manga("Tower of God", "", "", Sources.ATSU).apply { rating = "4.8"; setGenres(listOf("Action", "Manhwa")); isNSFW =
-                false },
-            Manga("One Piece", "", "", Sources.ATSU).apply { rating = "4.9"; setGenres(listOf("Action", "Adventure", "Manga")); isNSFW =
-                false },
-            Manga("Berserk", "", "", Sources.ATSU).apply { rating = "4.9"; setGenres(listOf("Dark Fantasy", "Action")); isNSFW =
-                true },
-            Manga("Spy x Family", "", "", Sources.ATSU).apply { rating = "4.8"; setGenres(listOf("Comedy", "Slice of Life")); isNSFW =
-                false },
-            Manga("Demon Slayer", "", "", Sources.ATSU).apply { rating = "4.7"; setGenres(listOf("Action", "Manga")); isNSFW =
-                false }
+    // Fetch network data via ViewModel when parameters change
+    LaunchedEffect(appState.activeFilter, appState.isNsfwEnabled, appState.selectedSource, appState.selectedGenresSet) {
+        viewModel.fetchScrapperData(
+            activeFilter = appState.activeFilter,
+            isNsfwEnabled = appState.isNsfwEnabled,
+            source = appState.selectedSource,
+            selectedGenres = appState.selectedGenresSet
         )
     }
 
-    val filteredList = remember(searchQuery, appState.isNsfwEnabled, appState.selectedGenre) {
-        sampleMangaList.filter { item ->
-            val matchesSearch = searchQuery.isEmpty() || item.title.contains(searchQuery, ignoreCase = true)
-            val matchesNsfw = appState.isNsfwEnabled || !item.isNSFW
-            val matchesGenre = appState.selectedGenre == null || (item.genres != null && item.genres.contains(appState.selectedGenre))
-            matchesSearch && matchesNsfw && matchesGenre
+    val filteredList = remember(uiState.mangas, appState.isNsfwEnabled) {
+        uiState.mangas.filter { item ->
+            appState.isNsfwEnabled || !item.isNSFW
         }
     }
 
@@ -98,8 +107,16 @@ fun BrowseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    value = uiState.searchQuery,
+                    onValueChange = {
+                        viewModel.updateSearchQuery(
+                            query = it,
+                            activeFilter = appState.activeFilter,
+                            isNsfwEnabled = appState.isNsfwEnabled,
+                            source = appState.selectedSource,
+                            selectedGenres = appState.selectedGenresSet
+                        )
+                    },
                     placeholder = { Text("Search title, author, genre...", fontSize = 14.sp) },
                     leadingIcon = {
                         Icon(
@@ -108,8 +125,16 @@ fun BrowseScreen(
                         )
                     },
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                viewModel.updateSearchQuery(
+                                    query = "",
+                                    activeFilter = appState.activeFilter,
+                                    isNsfwEnabled = appState.isNsfwEnabled,
+                                    source = appState.selectedSource,
+                                    selectedGenres = appState.selectedGenresSet
+                                )
+                            }) {
                                 Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
                             }
                         }
@@ -144,14 +169,122 @@ fun BrowseScreen(
             }
         }
 
-        // Results Grid Items
-        items(filteredList, key = { it.title }) { item ->
-            MangaCard(
-                manga = item,
-                variant = MangaCardVariant.GRID,
-                onClick = { onMangaSelect(item) },
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+        // Active Mode Header Banner
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            val bannerTitle = when {
+                uiState.searchQuery.isNotBlank() -> "Search: \"${uiState.searchQuery}\""
+                appState.selectedGenresSet.isNotEmpty() -> "Genres: ${appState.selectedGenresSet.joinToString(", ")}"
+                else -> appState.activeFilter
+            }
+
+            val bannerIcon = when {
+                uiState.searchQuery.isNotBlank() -> Icons.Default.Search
+                appState.selectedGenresSet.isNotEmpty() -> Icons.Default.FilterList
+                appState.activeFilter == "Hot Updates" -> Icons.Default.Whatshot
+                appState.activeFilter == "Favourites" -> Icons.Default.Favorite
+                else -> Icons.AutoMirrored.Filled.TrendingUp
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = bannerIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = bannerTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        }
+
+        // Loading Indicator
+        if (uiState.isLoading) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        } else if (uiState.errorMessage != null) {
+            // Error Card with Retry Action Button
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "Error",
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(40.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = uiState.errorMessage ?: "Failed to connect to source",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Button(
+                            onClick = { viewModel.retry() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Retry",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "Retry Request", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Results Grid Items
+            items(filteredList, key = { it.title }) { item ->
+                MangaCard(
+                    manga = item,
+                    variant = MangaCardVariant.GRID,
+                    onClick = { onMangaSelect(item) },
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
         }
     }
 }

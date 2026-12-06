@@ -276,7 +276,7 @@ fun MangaReaderScreen(
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 fun MangaReaderScreenPreview() {
-    val sampleManga = Manga("Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
+    val sampleManga = Manga("1", "Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
         type = MangaType.MANHWA
     }
     com.xbrutal.kirmada.ui.theme.KirmadaTheme {

@@ -36,10 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.xbrutal.core.Manga.Manga
 
 enum class MangaCardVariant {
@@ -125,12 +127,21 @@ private fun HeroMangaCard(
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = manga.title.take(2).uppercase(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    if (!manga.coverUrl.isNullOrEmpty()) {
+                        AsyncImage(
+                            model = manga.coverUrl,
+                            contentDescription = manga.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = manga.title.take(2).uppercase(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -272,12 +283,21 @@ private fun GridMangaCard(
                     .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = manga.title.take(2).uppercase(),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+                if (!manga.coverUrl.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = manga.coverUrl,
+                        contentDescription = manga.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = manga.title.take(2).uppercase(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
 
                 // Kotatsu Top-Right Circular Progress Badge (If progress > 0)
                 if (progress > 0f) {
@@ -310,7 +330,7 @@ private fun GridMangaCard(
                             )
                         }
                     }
-                } else if (!manga.rating.isNullOrEmpty()) {
+                } else if (manga.rating > 0f) {
                     // Rating Badge if no progress
                     Surface(
                         modifier = Modifier
@@ -320,7 +340,7 @@ private fun GridMangaCard(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
                     ) {
                         Text(
-                            text = "★ ${manga.rating}",
+                            text = "★ %.1f".format(manga.rating),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -421,11 +441,20 @@ private fun CompactMangaCard(
                     .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = manga.title.take(2).uppercase(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+                if (!manga.coverUrl.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = manga.coverUrl,
+                        contentDescription = manga.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = manga.title.take(2).uppercase(),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))

@@ -19,14 +19,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xbrutal.core.Manga.Manga
-import com.xbrutal.core.Manga.Sources
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -45,64 +47,12 @@ fun HomeScreen(
     appState: AppState,
     onOpenSidebar: () -> Unit,
     onMangaSelect: (Manga) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel()
 ) {
-    val allHistoryRecords = remember {
-        listOf(
-            HistoryMangaRecord(
-                manga = Manga("Solo Leveling", "", "", Sources.ATSU).apply {
-                    rating = "4.9"
-                    isNSFW = false
-                },
-                currentChapter = "Ch. 179",
-                progress = 0.85f,
-                lastReadTime = "10 mins ago",
-                dateCategory = "Today"
-            ),
-            HistoryMangaRecord(
-                manga = Manga("Jujutsu Kaisen", "", "", Sources.ATSU).apply {
-                    rating = "4.8"
-                    isNSFW = false
-                },
-                currentChapter = "Ch. 250",
-                progress = 0.60f,
-                lastReadTime = "2 hours ago",
-                dateCategory = "Today"
-            ),
-            HistoryMangaRecord(
-                manga = Manga("Chainsaw Man", "", "", Sources.ATSU).apply {
-                    rating = "4.7"
-                    isNSFW = true
-                },
-                currentChapter = "Ch. 145",
-                progress = 0.90f,
-                lastReadTime = "Yesterday",
-                dateCategory = "Yesterday"
-            ),
-            HistoryMangaRecord(
-                manga = Manga("Tower of God", "", "", Sources.ATSU).apply {
-                    rating = "4.8"
-                    isNSFW = false
-                },
-                currentChapter = "Ch. 580",
-                progress = 0.45f,
-                lastReadTime = "Yesterday",
-                dateCategory = "Yesterday"
-            ),
-            HistoryMangaRecord(
-                manga = Manga("Demon Slayer", "", "", Sources.ATSU).apply {
-                    rating = "4.7"
-                    isNSFW = false
-                },
-                currentChapter = "Ch. 205",
-                progress = 1.0f,
-                lastReadTime = "3 days ago",
-                dateCategory = "This Week"
-            )
-        )
-    }
+    val allHistoryRecords by viewModel.historyRecords.collectAsState()
 
-    val filteredRecords = remember(appState.isNsfwEnabled) {
+    val filteredRecords = remember(allHistoryRecords, appState.isNsfwEnabled) {
         if (appState.isNsfwEnabled) {
             allHistoryRecords
         } else {
@@ -169,7 +119,7 @@ fun HomeScreen(
             }
         }
 
-        // Section Header: History
+        // Section Header: Reading History
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),

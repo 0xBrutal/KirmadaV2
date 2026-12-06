@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +33,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,9 +66,15 @@ fun BrowseSidebar(
     )
 
     val genres = listOf(
-        "Action", "Fantasy", "Romance", "Manhwa", "Manga", "Sci-Fi",
-        "Slice of Life", "Isekai", "Comedy", "Drama", "Supernatural"
+        "Action", "Adult", "Adventure", "Boys Love", "Comedy", "Drama",
+        "Fantasy", "Girls Love", "Hentai", "Historical", "Horror",
+        "Martial Arts", "Mystery", "Psychological", "Romance", "Sci-Fi",
+        "Slice of Life", "Smut", "Supernatural", "Thriller", "Tragedy"
     )
+
+    var localSelectedGenres by remember(appState.selectedGenresSet) {
+        mutableStateOf(appState.selectedGenresSet)
+    }
 
     ModalDrawerSheet(
         modifier = modifier.width(310.dp)
@@ -102,7 +116,7 @@ fun BrowseSidebar(
             )
 
             shortcuts.forEach { shortcut ->
-                val selected = appState.activeFilter == shortcut.filterKey
+                val selected = appState.activeFilter == shortcut.filterKey && appState.selectedGenresSet.isEmpty()
                 NavigationDrawerItem(
                     icon = {
                         Icon(
@@ -119,7 +133,8 @@ fun BrowseSidebar(
                     },
                     selected = selected,
                     onClick = {
-                        appState.activeFilter = shortcut.filterKey
+                        appState.updateSelectedGenresSet(emptySet())
+                        appState.updateActiveFilter(shortcut.filterKey)
                         onShortcutSelect(shortcut.filterKey)
                         onCloseDrawer()
                     },
@@ -234,9 +249,9 @@ fun BrowseSidebar(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-            // Genre Tags Matrix
+            // Multi-Select Genre Tags Matrix
             Text(
-                text = "GENRES & TAGS",
+                text = "GENRES & TAGS (MULTI-SELECT)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
@@ -248,16 +263,45 @@ fun BrowseSidebar(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 genres.forEach { genre ->
-                    val selected = appState.selectedGenre == genre
+                    val selected = localSelectedGenres.contains(genre)
                     FilterChip(
                         selected = selected,
                         onClick = {
-                            appState.selectedGenre = if (selected) null else genre
-                            onCloseDrawer()
+                            localSelectedGenres = if (selected) {
+                                localSelectedGenres - genre
+                            } else {
+                                localSelectedGenres + genre
+                            }
                         },
                         label = { Text(text = genre, fontSize = 12.sp) }
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    appState.updateSelectedGenresSet(localSelectedGenres)
+                    if (localSelectedGenres.isNotEmpty()) {
+                        appState.updateActiveFilter("Genres")
+                    }
+                    onShortcutSelect(if (localSelectedGenres.isNotEmpty()) "Genres" else "Trending")
+                    onCloseDrawer()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (localSelectedGenres.isEmpty()) "Search All Genres" else "Search ${localSelectedGenres.size} Selected Genres",
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

@@ -33,7 +33,12 @@ class AppState(private val preferences: AppPreferences? = null) {
         private set
 
     var activeFilter by mutableStateOf("Trending")
+        private set
+
     var selectedGenre by mutableStateOf<String?>(null)
+
+    var selectedGenresSet by mutableStateOf<Set<String>>(emptySet())
+        private set
 
     fun updateContentMode(mode: ContentMode) {
         contentMode = mode
@@ -48,6 +53,18 @@ class AppState(private val preferences: AppPreferences? = null) {
     fun updateDnsOption(dns: DNSOptions) {
         dnsOption = dns
         preferences?.dnsOption = dns
+    }
+
+    fun updateActiveFilter(filter: String) {
+        activeFilter = filter
+    }
+
+    fun updateSelectedGenre(genre: String?) {
+        selectedGenre = genre
+    }
+
+    fun updateSelectedGenresSet(genres: Set<String>) {
+        selectedGenresSet = genres
     }
 
     fun toggleIncognito() {

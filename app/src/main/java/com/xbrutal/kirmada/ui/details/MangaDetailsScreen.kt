@@ -320,7 +320,7 @@ fun MangaDetailsScreen(
                             DetailItem(label = "Author", value = manga.author ?: "Chugong")
                             DetailItem(label = "Status", value = (manga.status ?: MangaStatus.ONGOING).name)
                             DetailItem(label = "Type", value = (manga.type ?: MangaType.MANHWA).name)
-                            DetailItem(label = "Rating", value = "★ ${manga.rating ?: "4.9"}")
+                            DetailItem(label = "Rating", value = "★ %.1f".format(if (manga.rating > 0f) manga.rating else 4.9f))
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -605,11 +605,11 @@ private fun DetailItem(
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 fun MangaDetailsScreenPreview() {
-    val sampleManga = Manga("Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
+    val sampleManga = Manga("1", "Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
         author = "Chugong"
         status = MangaStatus.ONGOING
         type = MangaType.MANHWA
-        rating = "4.9"
+        rating = 4.9f
         setGenres(listOf("Action", "Fantasy", "Manhwa", "Supernatural"))
         description = "10 years ago, after 'the Gate' opened, Sung Jin-Woo became an E-rank hunter. Soon he gains the ability to level up infinitely."
     }

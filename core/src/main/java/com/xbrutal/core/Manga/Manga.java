@@ -4,16 +4,22 @@ import java.util.List;
 import java.util.Map;
 
 public class Manga {
+    private final String id;
     private final String title;
     private final String url;
     private final String coverUrl;
     private final Sources src;
 
-    public Manga(String title, String url, String coverUrl, Sources src){
+    public Manga(String id, String title, String url, String coverUrl, Sources src){
+        this.id = id;
         this.title = title;
         this.url = url;
         this.coverUrl = coverUrl;
         this.src = src;
+    }
+
+    private String getId(){
+        return id;
     }
 
     public String getTitle() {
@@ -36,7 +42,7 @@ public class Manga {
     private MangaStatus status;
     private String description;
     private String author;
-    private String rating;
+    private float rating;
     private List<String> genres;
     private boolean isNSFW;
     private boolean isOFFLINE;
@@ -74,11 +80,11 @@ public class Manga {
         this.author = author;
     }
 
-    public String getRating() {
+    public float getRating() {
         return rating;
     }
 
-    public void setRating(String rating) {
+    public void setRating(float rating) {
         this.rating = rating;
     }
 

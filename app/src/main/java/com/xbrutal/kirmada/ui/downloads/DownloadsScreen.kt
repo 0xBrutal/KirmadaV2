@@ -50,9 +50,9 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val downloadedTitles = listOf(
-        DownloadRecord(Manga("Solo Leveling", "", "", Sources.ATSU), 179, 1240.5f),
-        DownloadRecord(Manga("Jujutsu Kaisen", "", "", Sources.ATSU), 50, 420.0f),
-        DownloadRecord(Manga("Tower of God", "", "", Sources.ATSU), 120, 980.2f)
+        DownloadRecord(Manga("1", "Solo Leveling", "", "", Sources.ATSU), 179, 1240.5f),
+        DownloadRecord(Manga("2", "Jujutsu Kaisen", "", "", Sources.ATSU), 50, 420.0f),
+        DownloadRecord(Manga("3", "Tower of God", "", "", Sources.ATSU), 120, 980.2f)
     )
 
     Column(
