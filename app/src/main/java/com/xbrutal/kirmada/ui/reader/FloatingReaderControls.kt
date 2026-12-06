@@ -19,6 +19,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +31,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +57,7 @@ fun FloatingReaderControls(
     onNextChapter: () -> Unit,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onToggleVisibility: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -86,6 +95,12 @@ fun FloatingReaderControls(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onToggleVisibility) {
+                        Icon(
+                            imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = "Hide Toolbars"
+                        )
+                    }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Default.Settings,
@@ -108,6 +123,21 @@ fun FloatingReaderControls(
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
+            var isDragging by remember { mutableStateOf(false) }
+            var sliderPosition by remember { mutableFloatStateOf(currentPage.toFloat()) }
+
+            LaunchedEffect(currentPage, isDragging) {
+                if (!isDragging) {
+                    sliderPosition = currentPage.toFloat().coerceIn(1f, totalPages.toFloat().coerceAtLeast(1f))
+                }
+            }
+
+            val displayedPage = if (isDragging) {
+                sliderPosition.toInt().coerceIn(1, totalPages.coerceAtLeast(1))
+            } else {
+                currentPage.coerceIn(1, totalPages.coerceAtLeast(1))
+            }
+
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
@@ -125,10 +155,16 @@ fun FloatingReaderControls(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onPreviousChapter) {
+                        IconButton(onClick = {
+                            if (displayedPage > 1) {
+                                onPageChange(displayedPage - 1)
+                            } else {
+                                onPreviousChapter()
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
-                                contentDescription = "Previous Chapter",
+                                contentDescription = "Previous Page",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -140,16 +176,22 @@ fun FloatingReaderControls(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Page $currentPage / $totalPages",
+                                text = "Page $displayedPage / $totalPages",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
 
-                        IconButton(onClick = onNextChapter) {
+                        IconButton(onClick = {
+                            if (displayedPage < totalPages) {
+                                onPageChange(displayedPage + 1)
+                            } else {
+                                onNextChapter()
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                                contentDescription = "Next Chapter",
+                                contentDescription = "Next Page",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -158,10 +200,17 @@ fun FloatingReaderControls(
                     // Page Scrubbing Slider
                     if (totalPages > 1) {
                         Slider(
-                            value = currentPage.toFloat(),
-                            onValueChange = { onPageChange(it.toInt()) },
+                            value = sliderPosition.coerceIn(1f, totalPages.toFloat()),
+                            onValueChange = { newValue ->
+                                isDragging = true
+                                sliderPosition = newValue
+                                onPageChange(newValue.toInt().coerceIn(1, totalPages))
+                            },
+                            onValueChangeFinished = {
+                                isDragging = false
+                                onPageChange(sliderPosition.toInt().coerceIn(1, totalPages))
+                            },
                             valueRange = 1f..totalPages.toFloat(),
-                            steps = (totalPages - 2).coerceAtLeast(0),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(28.dp)

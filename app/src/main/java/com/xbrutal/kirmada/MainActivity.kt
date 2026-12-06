@@ -52,7 +52,8 @@ fun KirmadaApp() {
     val appState = rememberAppState()
     var currentDestination by rememberSaveable { mutableStateOf(MainDestination.HOME) }
     var selectedManga by remember { mutableStateOf<Manga?>(null) }
-    var selectedChapter by remember { mutableStateOf<String?>(null) }
+    var selectedChapterTitle by remember { mutableStateOf<String?>(null) }
+    var selectedChapterUrl by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
 
@@ -61,12 +62,13 @@ fun KirmadaApp() {
     }
 
     // System Back Handler logic: Handles Reader, Details, Drawer, and non-Home tabs
-    val shouldHandleBack = selectedChapter != null || selectedManga != null || drawerState.isOpen || currentDestination != MainDestination.HOME
+    val shouldHandleBack = selectedChapterTitle != null || selectedManga != null || drawerState.isOpen || currentDestination != MainDestination.HOME
 
     BackHandler(enabled = shouldHandleBack) {
         when {
-            selectedChapter != null -> {
-                selectedChapter = null
+            selectedChapterTitle != null -> {
+                selectedChapterTitle = null
+                selectedChapterUrl = null
             }
             selectedManga != null -> {
                 selectedManga = null
@@ -80,17 +82,24 @@ fun KirmadaApp() {
         }
     }
 
-    if (selectedChapter != null && selectedManga != null) {
+    if (selectedChapterTitle != null && selectedManga != null) {
         MangaReaderScreen(
             manga = selectedManga!!,
-            chapterTitle = selectedChapter!!,
-            onBackClick = { selectedChapter = null }
+            chapterTitle = selectedChapterTitle!!,
+            chapterUrl = selectedChapterUrl ?: "",
+            onBackClick = {
+                selectedChapterTitle = null
+                selectedChapterUrl = null
+            }
         )
     } else if (selectedManga != null) {
         MangaDetailsScreen(
             manga = selectedManga!!,
             onBackClick = { selectedManga = null },
-            onChapterClick = { chName -> selectedChapter = chName }
+            onChapterClick = { title, url ->
+                selectedChapterTitle = title
+                selectedChapterUrl = url
+            }
         )
     } else {
         ModalNavigationDrawer(

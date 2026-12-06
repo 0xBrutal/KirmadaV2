@@ -4,11 +4,16 @@ import java.util.List;
 import java.util.Map;
 
 public class Manga {
+    public interface MangaChangeListener {
+        void onChange(Manga manga);
+    }
+
     private final String id;
     private final String title;
     private final String url;
     private final String coverUrl;
     private final Sources src;
+    private transient MangaChangeListener changeListener;
 
     public Manga(String id, String title, String url, String coverUrl, Sources src){
         this.id = id;
@@ -16,6 +21,16 @@ public class Manga {
         this.url = url;
         this.coverUrl = coverUrl;
         this.src = src;
+    }
+
+    public void setChangeListener(MangaChangeListener listener) {
+        this.changeListener = listener;
+    }
+
+    private void notifyChange() {
+        if (changeListener != null) {
+            changeListener.onChange(this);
+        }
     }
 
     public String getId() {
@@ -41,12 +56,13 @@ public class Manga {
     private MangaType type;
     private MangaStatus status;
     private String description;
-    private String author;
+    private List<String> author;
+    private Map<String, String> scanlators;
     private float rating;
     private List<String> genres;
     private boolean isNSFW;
     private boolean isOFFLINE;
-    private Map<String, String> chapters;
+    private List<MangaChapter> chapters;
 
     public MangaType getType() {
         return type;
@@ -54,6 +70,7 @@ public class Manga {
 
     public void setType(MangaType type) {
         this.type = type;
+        notifyChange();
     }
 
     public MangaStatus getStatus() {
@@ -62,6 +79,7 @@ public class Manga {
 
     public void setStatus(MangaStatus status) {
         this.status = status;
+        notifyChange();
     }
 
     public String getDescription() {
@@ -70,14 +88,25 @@ public class Manga {
 
     public void setDescription(String description) {
         this.description = description;
+        notifyChange();
     }
 
-    public String getAuthor() {
+    public List<String> getAuthor() {
         return author;
     }
 
-    public void setAuthor(String author) {
+    public void setAuthor(List<String> author) {
         this.author = author;
+        notifyChange();
+    }
+
+    public Map<String, String> getScanlators() {
+        return scanlators;
+    }
+
+    public void setScanlators(Map<String, String> scanlators) {
+        this.scanlators = scanlators;
+        notifyChange();
     }
 
     public float getRating() {
@@ -86,6 +115,7 @@ public class Manga {
 
     public void setRating(float rating) {
         this.rating = rating;
+        notifyChange();
     }
 
     public List<String> getGenres() {
@@ -94,6 +124,7 @@ public class Manga {
 
     public void setGenres(List<String> genres) {
         this.genres = genres;
+        notifyChange();
     }
 
     public boolean isNSFW() {
@@ -102,6 +133,7 @@ public class Manga {
 
     public void setNSFW(boolean NSFW) {
         isNSFW = NSFW;
+        notifyChange();
     }
 
     public boolean isOFFLINE() {
@@ -110,13 +142,15 @@ public class Manga {
 
     public void setOFFLINE(boolean OFFLINE) {
         isOFFLINE = OFFLINE;
+        notifyChange();
     }
 
-    public Map<String, String> getChapters() {
+    public List<MangaChapter> getChapters() {
         return chapters;
     }
 
-    public void setChapters(Map<String, String> chapters) {
+    public void setChapters(List<MangaChapter> chapters) {
         this.chapters = chapters;
+        notifyChange();
     }
 }
