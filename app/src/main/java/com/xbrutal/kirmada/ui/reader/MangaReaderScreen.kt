@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.preferences.AppPreferences
@@ -323,23 +327,43 @@ fun MangaReaderScreen(
                             contentPadding = PaddingValues(vertical = 20.dp)
                         ) {
                             itemsIndexed(pagesList, key = { i, _ -> i }) { pageIdx, pageUrl ->
+                                var isPageLoaded by remember(pageUrl) { mutableStateOf(false) }
+                                var intrinsicAspectRatio by remember(pageUrl) { mutableFloatStateOf(0f) }
+
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 450.dp),
+                                        .then(
+                                            if (isPageLoaded) {
+                                                Modifier.wrapContentHeight()
+                                            } else if (intrinsicAspectRatio > 0f) {
+                                                Modifier.aspectRatio(intrinsicAspectRatio)
+                                            } else {
+                                                Modifier.aspectRatio(2f / 3f)
+                                            }
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    var isPageLoading by remember(pageUrl) { mutableStateOf(true) }
                                     AsyncImage(
-                                        model = pageUrl,
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(pageUrl)
+                                            .size(Size.ORIGINAL)
+                                            .build(),
                                         contentDescription = "Page ${pageIdx + 1}",
                                         contentScale = ContentScale.FillWidth,
-                                        onLoading = { isPageLoading = true },
-                                        onSuccess = { isPageLoading = false },
-                                        onError = { isPageLoading = false },
+                                        onLoading = { isPageLoaded = false },
+                                        onSuccess = { result ->
+                                            isPageLoaded = true
+                                            val drawable = result.result.drawable
+                                            if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                                                intrinsicAspectRatio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight.toFloat()
+                                            }
+                                        },
+                                        onError = { isPageLoaded = true },
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    if (isPageLoading) {
+
+                                    if (!isPageLoaded) {
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier.padding(24.dp)

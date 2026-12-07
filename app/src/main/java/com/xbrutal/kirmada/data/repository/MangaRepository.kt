@@ -66,10 +66,23 @@ class MangaRepository(private val database: AppDatabase) {
             lastReadChapterTitle = chapterTitle,
             lastReadChapterUrl = chapterUrl,
             progress = run {
-                if (finalTotalChapters > 0) {
-                    val chapterIndex = manga.chapters?.indexOfFirst { it.url == chapterUrl || it.title == chapterTitle } ?: -1
-                    if (chapterIndex >= 0) {
-                        ((chapterIndex.toFloat() + progress.coerceIn(0f, 1f)) / finalTotalChapters.toFloat()).coerceIn(0f, 1f)
+                val chaptersList = manga.chapters
+                if (finalTotalChapters > 0 && !chaptersList.isNullOrEmpty()) {
+                    val rawIndex = chaptersList.indexOfFirst { it.url == chapterUrl || it.title == chapterTitle }
+                    if (rawIndex >= 0) {
+                        val isDescending = if (chaptersList.size > 1) {
+                            val firstNum = ChapterUtils.parseChapterNumber(chaptersList.first().title) ?: 0.0
+                            val lastNum = ChapterUtils.parseChapterNumber(chaptersList.last().title) ?: 0.0
+                            firstNum > lastNum
+                        } else false
+
+                        val effectiveIndex = if (isDescending) {
+                            (chaptersList.size - 1 - rawIndex)
+                        } else {
+                            rawIndex
+                        }
+
+                        ((effectiveIndex + 1f) / finalTotalChapters.toFloat()).coerceIn(0f, 1f)
                     } else {
                         val parsedNum = ChapterUtils.parseChapterNumber(chapterTitle)
                         if (parsedNum != null) {

@@ -1,6 +1,7 @@
 package com.xbrutal.kirmada.ui.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -181,7 +182,13 @@ fun MangaDetailsScreen(
                         text = manga.title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            velocity = 30.dp,
+                            repeatDelayMillis = 1500,
+                            initialDelayMillis = 1500
+                        )
                     )
                 },
                 navigationIcon = {
@@ -313,8 +320,16 @@ fun MangaDetailsScreen(
                                     if (hasHistory) {
                                         onChapterClick(uiState.lastReadChapterTitle!!, uiState.lastReadChapterUrl!!)
                                     } else {
-                                        val firstCh = chaptersList.firstOrNull()
-                                        onChapterClick(firstCh?.title ?: "Ch. 1", firstCh?.url ?: "1")
+                                        val firstCh = if (uiState.isSortAscending) {
+                                            filteredChapters.firstOrNull()
+                                        } else {
+                                            filteredChapters.lastOrNull()
+                                        }
+
+                                        onChapterClick(
+                                            firstCh?.title ?: "Ch. 1",
+                                            firstCh?.url ?: ""
+                                        )
                                     }
                                 },
                                 modifier = Modifier
@@ -332,7 +347,13 @@ fun MangaDetailsScreen(
                                     text = buttonText,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        velocity = 30.dp,
+                                        repeatDelayMillis = 1500,
+                                        initialDelayMillis = 1500
+                                    )
                                 )
                             }
                         }
