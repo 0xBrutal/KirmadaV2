@@ -1,5 +1,8 @@
 package com.xbrutal.kirmada.ui.more
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Shield
@@ -43,12 +48,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.db.HistoryEntity
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.state.AppState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MoreScreen(
@@ -62,6 +72,55 @@ fun MoreScreen(
 
     var showDnsDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+
+    val exportHistoryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val historyList = repository.exportHistorySnapshot()
+                    val jsonString = Gson().toJson(historyList)
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
+                    }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Exported ${historyList.size} history records!", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Failed to export history: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    val importHistoryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val jsonText = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                        inputStream.bufferedReader(Charsets.UTF_8).readText()
+                    }
+                    if (!jsonText.isNullOrBlank()) {
+                        val type = object : TypeToken<List<HistoryEntity>>() {}.type
+                        val restoredList: List<HistoryEntity> = Gson().fromJson(jsonText, type)
+                        repository.restoreHistoryList(restoredList)
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "Restored ${restoredList.size} history records!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Failed to import history: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxSize()
@@ -144,6 +203,20 @@ fun MoreScreen(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                SettingSimpleItem(
+                    title = "Export History (.json)",
+                    subtitle = "Save history backup to a JSON file using SAF",
+                    icon = Icons.Default.FileDownload,
+                    onClick = { exportHistoryLauncher.launch("kirmada_history.json") }
+                )
+
+                SettingSimpleItem(
+                    title = "Import History (.json)",
+                    subtitle = "Restore history from a JSON backup file using SAF",
+                    icon = Icons.Default.FileUpload,
+                    onClick = { importHistoryLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
                 )
 
                 SettingSimpleItem(

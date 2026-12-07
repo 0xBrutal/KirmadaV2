@@ -100,6 +100,12 @@ fun KirmadaApp() {
             onChapterClick = { title, url ->
                 selectedChapterTitle = title
                 selectedChapterUrl = url
+            },
+            onGenreClick = { genre ->
+                appState.updateSelectedGenresSet(setOf(genre))
+                appState.updateActiveFilter("Genres")
+                selectedManga = null
+                currentDestination = MainDestination.BROWSE
             }
         )
     } else {

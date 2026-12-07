@@ -111,4 +111,12 @@ class MangaRepository(private val database: AppDatabase) {
     suspend fun clearHistory() {
         historyDao.clearAllHistory()
     }
+
+    suspend fun exportHistorySnapshot(): List<HistoryEntity> = historyDao.getAllHistorySnapshot()
+
+    suspend fun restoreHistoryList(records: List<HistoryEntity>) {
+        if (records.isNotEmpty()) {
+            historyDao.restoreHistoryList(records)
+        }
+    }
 }

@@ -28,4 +28,10 @@ interface HistoryDao {
 
     @Query("DELETE FROM history")
     suspend fun clearAllHistory()
+
+    @Query("SELECT * FROM history ORDER BY lastReadTime DESC")
+    suspend fun getAllHistorySnapshot(): List<HistoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreHistoryList(records: List<HistoryEntity>)
 }

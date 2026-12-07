@@ -109,6 +109,7 @@ fun MangaDetailsScreen(
     manga: Manga,
     onBackClick: () -> Unit,
     onChapterClick: (title: String, url: String) -> Unit,
+    onGenreClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = viewModel()
 ) {
@@ -435,7 +436,12 @@ fun MangaDetailsScreen(
                                     genres.forEach { genre ->
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable(enabled = onGenreClick != null) {
+                                                    onGenreClick?.invoke(genre)
+                                                }
                                         ) {
                                             Text(
                                                 text = genre,

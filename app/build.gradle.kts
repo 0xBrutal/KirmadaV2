@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.material)
+    implementation(libs.gson)
     implementation(libs.subsampling.scale.image.view)
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
