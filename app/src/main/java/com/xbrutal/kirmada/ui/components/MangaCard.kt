@@ -1,7 +1,9 @@
 package com.xbrutal.kirmada.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +62,8 @@ fun MangaCard(
     lastReadTime: String = "",
     downloadedChapterCount: Int = 0,
     downloadedSizeMB: Float = 0f,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     when (variant) {
         MangaCardVariant.HERO -> {
@@ -70,6 +73,7 @@ fun MangaCard(
                 currentChapter = currentChapter,
                 lastReadTime = lastReadTime,
                 onClick = onClick,
+                onLongClick = onLongClick,
                 modifier = modifier
             )
         }
@@ -79,6 +83,7 @@ fun MangaCard(
                 progress = progress,
                 currentChapter = currentChapter,
                 onClick = onClick,
+                onLongClick = onLongClick,
                 modifier = modifier
             )
         }
@@ -88,12 +93,14 @@ fun MangaCard(
                 downloadedChapterCount = downloadedChapterCount,
                 downloadedSizeMB = downloadedSizeMB,
                 onClick = onClick,
+                onLongClick = onLongClick,
                 modifier = modifier
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HeroMangaCard(
     manga: Manga,
@@ -101,12 +108,25 @@ private fun HeroMangaCard(
     currentChapter: String,
     lastReadTime: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier
+    val cardModifier = if (onLongClick != null) {
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    }
+
+    Card(
+        modifier = cardModifier,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -254,18 +274,31 @@ private fun HeroMangaCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridMangaCard(
     manga: Manga,
     progress: Float,
     currentChapter: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier
+    val cardModifier = if (onLongClick != null) {
+        modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+    }
+
+    Card(
+        modifier = cardModifier,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -299,7 +332,7 @@ private fun GridMangaCard(
                     )
                 }
 
-                // Kotatsu Top-Right Circular Progress Badge (If progress > 0)
+                // Circular Progress Badge (If progress > 0)
                 if (progress > 0f) {
                     Surface(
                         modifier = Modifier
@@ -411,18 +444,31 @@ private fun GridMangaCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactMangaCard(
     manga: Manga,
     downloadedChapterCount: Int,
     downloadedSizeMB: Float,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier
+    val cardModifier = if (onLongClick != null) {
+        modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+    }
+
+    Card(
+        modifier = cardModifier,
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow

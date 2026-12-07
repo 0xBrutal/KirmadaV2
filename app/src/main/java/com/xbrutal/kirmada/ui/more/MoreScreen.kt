@@ -34,16 +34,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xbrutal.core.Utils.DNSOptions
+import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.state.AppState
+import kotlinx.coroutines.launch
 
 @Composable
 fun MoreScreen(
@@ -51,7 +56,12 @@ fun MoreScreen(
     onOpenSidebar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+    val coroutineScope = rememberCoroutineScope()
+
     var showDnsDialog by remember { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxSize()
@@ -138,8 +148,9 @@ fun MoreScreen(
 
                 SettingSimpleItem(
                     title = "Clear Cache & History",
-                    subtitle = "Free memory and delete cached thumbnails",
-                    icon = Icons.Default.CleaningServices
+                    subtitle = "Free memory and delete cached reading history",
+                    icon = Icons.Default.CleaningServices,
+                    onClick = { showClearHistoryDialog = true }
                 )
 
                 SettingSimpleItem(
@@ -149,6 +160,43 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    // Clear History Dialog
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.CleaningServices,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text("Clear Reading History?", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text("This will delete all saved reading history records from your local database.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            repository.clearHistory()
+                        }
+                        showClearHistoryDialog = false
+                    }
+                ) {
+                    Text("Clear All", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // DNS Selection Dialog

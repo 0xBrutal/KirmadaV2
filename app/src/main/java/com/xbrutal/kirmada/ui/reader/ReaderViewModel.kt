@@ -1,17 +1,19 @@
 package com.xbrutal.kirmada.ui.reader
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.PageListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.core.Manga.Scrapper.Atsu
+import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.data.preferences.ReadingDirection
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-
-import com.xbrutal.kirmada.data.preferences.AppPreferences
-import com.xbrutal.kirmada.data.preferences.ReadingDirection
+import kotlinx.coroutines.launch
 
 data class ReaderUiState(
     val isLoadingPages: Boolean = false,
@@ -24,7 +26,6 @@ data class ReaderUiState(
     val novelFontSize: Float = 16f,
     val readerMode: ReaderMode = ReaderMode.HORIZONTAL_PAGER,
     val readingDirection: ReadingDirection = ReadingDirection.LEFT_TO_RIGHT,
-    // New: Persisted reading position
     val initialPage: Int = 0,
     val currentChapterUrl: String? = null
 )
@@ -52,7 +53,7 @@ class ReaderViewModel : ViewModel() {
                 pagesMap = emptyMap(),
                 currentChapterUrl = chapterUrl,
                 initialPage = savedPage,
-                showControls = true // Always show controls on new chapter load
+                showControls = true
             )
         }
 
@@ -86,6 +87,27 @@ class ReaderViewModel : ViewModel() {
                 }
             }
         })
+    }
+
+    fun recordHistory(
+        repository: MangaRepository,
+        manga: Manga,
+        chapterTitle: String,
+        chapterUrl: String,
+        progress: Float,
+        isIncognito: Boolean
+    ) {
+        if (isIncognito) return
+        viewModelScope.launch {
+            repository.recordHistory(
+                manga = manga,
+                chapterTitle = chapterTitle,
+                chapterUrl = chapterUrl,
+                progress = progress,
+                totalChapters = manga.chapters?.size ?: 0,
+                isIncognito = isIncognito
+            )
+        }
     }
 
     fun retry(manga: Manga) {

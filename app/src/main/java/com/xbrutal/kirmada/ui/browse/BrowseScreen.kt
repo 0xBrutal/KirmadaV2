@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.Sources
+import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -67,16 +70,20 @@ fun BrowseScreen(
     modifier: Modifier = Modifier,
     viewModel: BrowseViewModel = viewModel()
 ) {
+    val context = LocalContext.current
+    val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+
     val uiState by viewModel.uiState.collectAsState()
     val selectedSourceTab by remember(appState.selectedSource) { mutableStateOf(appState.selectedSource) }
 
-    // Fetch network data via ViewModel when parameters change
+    // Fetch data via ViewModel when parameters change
     LaunchedEffect(appState.activeFilter, appState.isNsfwEnabled, appState.selectedSource, appState.selectedGenresSet) {
         viewModel.fetchScrapperData(
             activeFilter = appState.activeFilter,
             isNsfwEnabled = appState.isNsfwEnabled,
             source = appState.selectedSource,
-            selectedGenres = appState.selectedGenresSet
+            selectedGenres = appState.selectedGenresSet,
+            repository = repository
         )
     }
 
@@ -118,7 +125,8 @@ fun BrowseScreen(
                             activeFilter = appState.activeFilter,
                             isNsfwEnabled = appState.isNsfwEnabled,
                             source = appState.selectedSource,
-                            selectedGenres = appState.selectedGenresSet
+                            selectedGenres = appState.selectedGenresSet,
+                            repository = repository
                         )
                     },
                     placeholder = { Text("Search title, author, genre...", fontSize = 14.sp) },
@@ -136,7 +144,8 @@ fun BrowseScreen(
                                     activeFilter = appState.activeFilter,
                                     isNsfwEnabled = appState.isNsfwEnabled,
                                     source = appState.selectedSource,
-                                    selectedGenres = appState.selectedGenresSet
+                                    selectedGenres = appState.selectedGenresSet,
+                                    repository = repository
                                 )
                             }) {
                                 Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
@@ -150,25 +159,27 @@ fun BrowseScreen(
             }
         }
 
-        // Multi-Source Selection Tabs
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            val sourcesList = Sources.entries.toTypedArray()
-            PrimaryScrollableTabRow(
-                selectedTabIndex = sourcesList.indexOf(selectedSourceTab).coerceAtLeast(0),
-                edgePadding = 12.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                sourcesList.forEach { source ->
-                    Tab(
-                        selected = appState.selectedSource == source,
-                        onClick = { appState.updateSelectedSource(source) },
-                        text = {
-                            Text(
-                                text = source.name,
-                                fontWeight = if (appState.selectedSource == source) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    )
+        // Multi-Source Selection Tabs (Only show if not viewing local Favourites)
+        if (!appState.activeFilter.equals("Favourites", ignoreCase = true) && !appState.activeFilter.equals("Favorites", ignoreCase = true)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                val sourcesList = Sources.entries.toTypedArray()
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = sourcesList.indexOf(selectedSourceTab).coerceAtLeast(0),
+                    edgePadding = 12.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    sourcesList.forEach { source ->
+                        Tab(
+                            selected = appState.selectedSource == source,
+                            onClick = { appState.updateSelectedSource(source) },
+                            text = {
+                                Text(
+                                    text = source.name,
+                                    fontWeight = if (appState.selectedSource == source) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -185,7 +196,7 @@ fun BrowseScreen(
                 uiState.searchQuery.isNotBlank() -> Icons.Default.Search
                 appState.selectedGenresSet.isNotEmpty() -> Icons.Default.FilterList
                 appState.activeFilter == "Hot Updates" -> Icons.Default.Whatshot
-                appState.activeFilter == "Favourites" -> Icons.Default.Favorite
+                appState.activeFilter.equals("Favourites", ignoreCase = true) -> Icons.Default.Favorite
                 else -> Icons.AutoMirrored.Filled.TrendingUp
             }
 
@@ -224,15 +235,16 @@ fun BrowseScreen(
                 }
             }
         } else if (uiState.errorMessage != null) {
-            // Error Card with Retry Action Button
+            // Error Card with Retry / Empty Favorites Banner
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val isFavFilter = appState.activeFilter.equals("Favourites", ignoreCase = true) || appState.activeFilter.equals("Favorites", ignoreCase = true)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 24.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
+                        containerColor = if (isFavFilter) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.errorContainer
                     )
                 ) {
                     Column(
@@ -243,38 +255,40 @@ fun BrowseScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CloudOff,
-                            contentDescription = "Error",
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            imageVector = if (isFavFilter) Icons.Default.Favorite else Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = if (isFavFilter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(40.dp)
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = uiState.errorMessage ?: "Failed to connect to source",
+                            text = if (isFavFilter) "No saved favorites yet.\nHeart a manga on its details page to save it here!" else (uiState.errorMessage ?: "Failed to connect to source"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = if (isFavFilter) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer,
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        if (!isFavFilter) {
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                        Button(
-                            onClick = { viewModel.retry() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Retry",
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Retry Request", fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = { viewModel.retry(repository) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Retry",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Retry Request", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

@@ -71,9 +71,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
+import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.launch
 
@@ -112,14 +115,19 @@ fun MangaDetailsScreen(
         onBackClick()
     }
 
+    val context = LocalContext.current
+    val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
 
-    // Trigger async details fetching on launch
+    // Trigger async details fetching, favorite & history observing on launch
     LaunchedEffect(manga.id) {
-        viewModel.loadMangaDetails(manga)
+        viewModel.observeFavoriteStatus(repository, manga.id)
+        viewModel.observeHistoryStatus(repository, manga.id)
+        viewModel.loadMangaDetails(manga, repository)
     }
 
     // Chapters list derived from loaded manga chapters & scanlators map
@@ -274,7 +282,7 @@ fun MangaDetailsScreen(
                                 color = if (uiState.isFavorite) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable { viewModel.toggleFavorite() }
+                                    .clickable { viewModel.toggleFavorite(repository, manga) }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -296,11 +304,18 @@ fun MangaDetailsScreen(
                                 }
                             }
 
-                            // Start / Continue Reading Button
+                            // Start / Resume Reading Button
+                            val hasHistory = !uiState.lastReadChapterTitle.isNullOrBlank() && !uiState.lastReadChapterUrl.isNullOrBlank()
+                            val buttonText = if (hasHistory) "Resume: ${uiState.lastReadChapterTitle}" else "Start Reading"
+
                             Button(
                                 onClick = {
-                                    val firstCh = chaptersList.firstOrNull()
-                                    onChapterClick(firstCh?.title ?: "Ch. 1", firstCh?.url ?: "1")
+                                    if (hasHistory) {
+                                        onChapterClick(uiState.lastReadChapterTitle!!, uiState.lastReadChapterUrl!!)
+                                    } else {
+                                        val firstCh = chaptersList.firstOrNull()
+                                        onChapterClick(firstCh?.title ?: "Ch. 1", firstCh?.url ?: "1")
+                                    }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -314,8 +329,10 @@ fun MangaDetailsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Start Reading",
-                                    fontWeight = FontWeight.Bold
+                                    text = buttonText,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

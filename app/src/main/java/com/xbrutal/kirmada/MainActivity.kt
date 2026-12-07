@@ -87,6 +87,7 @@ fun KirmadaApp() {
             manga = selectedManga!!,
             chapterTitle = selectedChapterTitle!!,
             chapterUrl = selectedChapterUrl ?: "",
+            isIncognito = appState.isIncognito,
             onBackClick = {
                 selectedChapterTitle = null
                 selectedChapterUrl = null

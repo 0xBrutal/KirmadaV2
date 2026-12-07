@@ -1,11 +1,15 @@
 package com.xbrutal.kirmada.ui.details
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.Scrapper.Atsu
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class DetailsUiState(
     val isDetailsLoading: Boolean = false,
@@ -16,7 +20,9 @@ data class DetailsUiState(
     val chapterSearchQuery: String = "",
     val isSortAscending: Boolean = false,
     val isSingleScanMode: Boolean = false,
-    val showBatchDialog: Boolean = false
+    val showBatchDialog: Boolean = false,
+    val lastReadChapterTitle: String? = null,
+    val lastReadChapterUrl: String? = null
 )
 
 class DetailsViewModel : ViewModel() {
@@ -25,13 +31,42 @@ class DetailsViewModel : ViewModel() {
 
     private var loadedMangaId: String? = null
 
-    fun loadMangaDetails(manga: Manga) {
-        // Attach listener so ANY property mutation on manga triggers a live UI state update
+    fun observeFavoriteStatus(repository: MangaRepository, mangaId: String) {
+        viewModelScope.launch {
+            repository.isFavorite(mangaId).collect { isFav ->
+                _uiState.update { it.copy(isFavorite = isFav) }
+            }
+        }
+    }
+
+    fun observeHistoryStatus(repository: MangaRepository, mangaId: String) {
+        viewModelScope.launch {
+            repository.getHistoryRecord(mangaId).collect { history ->
+                _uiState.update {
+                    it.copy(
+                        lastReadChapterTitle = history?.lastReadChapterTitle?.takeIf { t -> t.isNotBlank() },
+                        lastReadChapterUrl = history?.lastReadChapterUrl?.takeIf { u -> u.isNotBlank() }
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadMangaDetails(manga: Manga, repository: MangaRepository? = null) {
         manga.setChangeListener { _ ->
-            _uiState.value = _uiState.value.copy(
-                isDetailsLoading = false,
-                detailsVersion = _uiState.value.detailsVersion + 1
-            )
+            _uiState.update {
+                it.copy(
+                    isDetailsLoading = false,
+                    detailsVersion = it.detailsVersion + 1
+                )
+            }
+            manga.chapters?.let { chs ->
+                if (chs.isNotEmpty() && repository != null) {
+                    viewModelScope.launch {
+                        repository.updateTotalChapters(manga.id, chs.size)
+                    }
+                }
+            }
         }
 
         if (loadedMangaId == manga.id && !manga.description.isNullOrEmpty()) {
@@ -39,38 +74,42 @@ class DetailsViewModel : ViewModel() {
         }
 
         loadedMangaId = manga.id
-        _uiState.value = _uiState.value.copy(isDetailsLoading = true, detailsError = null)
+        _uiState.update { it.copy(isDetailsLoading = true, detailsError = null) }
 
         val atsu = Atsu()
         atsu.onMangaDetails(manga) { errorMessage ->
-            _uiState.value = _uiState.value.copy(
-                isDetailsLoading = false,
-                detailsError = errorMessage ?: "Failed to load details"
-            )
+            _uiState.update {
+                it.copy(
+                    isDetailsLoading = false,
+                    detailsError = errorMessage ?: "Failed to load details"
+                )
+            }
         }
     }
 
-    fun toggleFavorite() {
-        _uiState.value = _uiState.value.copy(isFavorite = !_uiState.value.isFavorite)
+    fun toggleFavorite(repository: MangaRepository, manga: Manga) {
+        viewModelScope.launch {
+            repository.toggleFavorite(manga)
+        }
     }
 
     fun toggleDescriptionExpanded() {
-        _uiState.value = _uiState.value.copy(isDescriptionExpanded = !_uiState.value.isDescriptionExpanded)
+        _uiState.update { it.copy(isDescriptionExpanded = !it.isDescriptionExpanded) }
     }
 
     fun updateChapterSearchQuery(query: String) {
-        _uiState.value = _uiState.value.copy(chapterSearchQuery = query)
+        _uiState.update { it.copy(chapterSearchQuery = query) }
     }
 
     fun toggleSortOrder() {
-        _uiState.value = _uiState.value.copy(isSortAscending = !_uiState.value.isSortAscending)
+        _uiState.update { it.copy(isSortAscending = !it.isSortAscending) }
     }
 
     fun toggleSingleScanMode() {
-        _uiState.value = _uiState.value.copy(isSingleScanMode = !_uiState.value.isSingleScanMode)
+        _uiState.update { it.copy(isSingleScanMode = !it.isSingleScanMode) }
     }
 
     fun setBatchDialogVisible(visible: Boolean) {
-        _uiState.value = _uiState.value.copy(showBatchDialog = visible)
+        _uiState.update { it.copy(showBatchDialog = visible) }
     }
 }

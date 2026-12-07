@@ -1,0 +1,101 @@
+package com.xbrutal.kirmada.data.repository
+
+import com.xbrutal.core.Manga.Manga
+import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.db.FavoriteEntity
+import com.xbrutal.kirmada.data.db.HistoryEntity
+import com.xbrutal.kirmada.data.db.toFavoriteEntity
+import com.xbrutal.kirmada.utils.ChapterUtils
+import kotlinx.coroutines.flow.Flow
+
+class MangaRepository(private val database: AppDatabase) {
+
+    private val favoriteDao = database.favoriteDao()
+    private val historyDao = database.historyDao()
+
+    val allFavorites: Flow<List<FavoriteEntity>> = favoriteDao.getAllFavorites()
+
+    fun isFavorite(mangaId: String): Flow<Boolean> = favoriteDao.isFavorite(mangaId)
+
+    suspend fun toggleFavorite(manga: Manga) {
+        val existing = favoriteDao.getFavoriteById(manga.id)
+        if (existing != null) {
+            favoriteDao.deleteFavoriteById(manga.id)
+        } else {
+            favoriteDao.insertFavorite(manga.toFavoriteEntity())
+        }
+    }
+
+    suspend fun removeFavorite(mangaId: String) {
+        favoriteDao.deleteFavoriteById(mangaId)
+    }
+
+    val allHistory: Flow<List<HistoryEntity>> = historyDao.getAllHistory()
+
+    fun getHistoryRecord(mangaId: String): Flow<HistoryEntity?> = historyDao.getHistoryFlowById(mangaId)
+
+    suspend fun recordHistory(
+        manga: Manga,
+        chapterTitle: String,
+        chapterUrl: String,
+        progress: Float = 0f,
+        totalChapters: Int = 0,
+        isIncognito: Boolean = false
+    ) {
+        if (isIncognito) return
+
+        val existing = historyDao.getHistoryById(manga.id)
+        val finalTotalChapters = if (totalChapters > 0) {
+            totalChapters
+        } else {
+            existing?.lastTotalChapters ?: 0
+        }
+
+        val historyEntity = HistoryEntity(
+            mangaId = manga.id,
+            title = manga.title,
+            url = manga.url,
+            coverUrl = manga.coverUrl,
+            src = manga.src.name,
+            isNSFW = manga.isNSFW,
+            isOFFLINE = manga.isOFFLINE,
+            type = manga.type?.name,
+            rating = if (manga.rating > 0f) manga.rating else null,
+            lastReadTime = System.currentTimeMillis(),
+            lastTotalChapters = finalTotalChapters,
+            lastReadChapterTitle = chapterTitle,
+            lastReadChapterUrl = chapterUrl,
+            progress = run {
+                if (finalTotalChapters > 0) {
+                    val chapterIndex = manga.chapters?.indexOfFirst { it.url == chapterUrl || it.title == chapterTitle } ?: -1
+                    if (chapterIndex >= 0) {
+                        ((chapterIndex.toFloat() + progress.coerceIn(0f, 1f)) / finalTotalChapters.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        val parsedNum = ChapterUtils.parseChapterNumber(chapterTitle)
+                        if (parsedNum != null) {
+                            (parsedNum.toFloat() / finalTotalChapters.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            progress.coerceIn(0f, 1f)
+                        }
+                    }
+                } else {
+                    progress.coerceIn(0f, 1f)
+                }
+            }
+        )
+        historyDao.upsertHistory(historyEntity)
+    }
+
+    suspend fun updateTotalChapters(mangaId: String, totalChapters: Int) {
+        if (totalChapters <= 0) return
+        historyDao.updateTotalChapters(mangaId, totalChapters)
+    }
+
+    suspend fun deleteHistoryRecord(mangaId: String) {
+        historyDao.deleteHistoryById(mangaId)
+    }
+
+    suspend fun clearHistory() {
+        historyDao.clearAllHistory()
+    }
+}

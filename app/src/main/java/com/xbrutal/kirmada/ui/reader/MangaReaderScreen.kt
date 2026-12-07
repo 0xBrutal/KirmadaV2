@@ -67,8 +67,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
+import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.launch
 
@@ -85,6 +87,7 @@ fun MangaReaderScreen(
     manga: Manga,
     chapterTitle: String,
     chapterUrl: String = "",
+    isIncognito: Boolean = false,
     onBackClick: () -> Unit,
     viewModel: ReaderViewModel = viewModel()
 ) {
@@ -92,6 +95,7 @@ fun MangaReaderScreen(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val appPreferences = remember(context) { AppPreferences(context) }
+    val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
 
     LaunchedEffect(Unit) {
         viewModel.loadPreferences(appPreferences)
@@ -198,6 +202,20 @@ fun MangaReaderScreen(
                     (novelScrollState.value.toFloat() / max).coerceIn(0f, 1f)
                 }
             }
+        }
+    }
+
+    // Auto-record history in Room database (skips if Incognito mode is active)
+    LaunchedEffect(activeChapterTitle, activeChapterUrl, progress, isIncognito, uiState.isLoadingPages) {
+        if (activeChapterTitle.isNotBlank() && activeChapterUrl.isNotBlank() && !uiState.isLoadingPages) {
+            viewModel.recordHistory(
+                repository = repository,
+                manga = manga,
+                chapterTitle = activeChapterTitle,
+                chapterUrl = activeChapterUrl,
+                progress = progress,
+                isIncognito = isIncognito
+            )
         }
     }
 

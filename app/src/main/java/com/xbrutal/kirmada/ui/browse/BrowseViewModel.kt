@@ -1,13 +1,18 @@
 package com.xbrutal.kirmada.ui.browse
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.ResultListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.Scrapper.Atsu
 import com.xbrutal.core.Manga.Sources
+import com.xbrutal.kirmada.data.db.toManga
+import com.xbrutal.kirmada.data.repository.MangaRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class BrowseUiState(
     val searchQuery: String = "",
@@ -20,6 +25,8 @@ class BrowseViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(BrowseUiState())
     val uiState: StateFlow<BrowseUiState> = _uiState.asStateFlow()
 
+    private var favoritesJob: Job? = null
+
     private var cachedFilter: String? = null
     private var cachedNsfw: Boolean? = null
     private var cachedSource: Sources? = null
@@ -31,10 +38,11 @@ class BrowseViewModel : ViewModel() {
         activeFilter: String,
         isNsfwEnabled: Boolean,
         source: Sources,
-        selectedGenres: Set<String> = emptySet()
+        selectedGenres: Set<String> = emptySet(),
+        repository: MangaRepository? = null
     ) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        fetchScrapperData(activeFilter, isNsfwEnabled, source, query, selectedGenres, forceRefresh = true)
+        fetchScrapperData(activeFilter, isNsfwEnabled, source, query, selectedGenres, forceRefresh = true, repository = repository)
     }
 
     fun fetchScrapperData(
@@ -43,8 +51,40 @@ class BrowseViewModel : ViewModel() {
         source: Sources,
         query: String = _uiState.value.searchQuery,
         selectedGenres: Set<String> = emptySet(),
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        repository: MangaRepository? = null
     ) {
+        val isFavoritesFilter = activeFilter.equals("Favourites", ignoreCase = true) ||
+                activeFilter.equals("Favorites", ignoreCase = true)
+
+        if (isFavoritesFilter) {
+            if (repository != null) {
+                favoritesJob?.cancel()
+                cachedFilter = activeFilter
+                cachedNsfw = isNsfwEnabled
+                cachedSource = source
+                cachedQuery = query
+                cachedGenres = selectedGenres
+
+                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+                favoritesJob = viewModelScope.launch {
+                    repository.allFavorites.collect { favoritesList ->
+                        val mangaList = favoritesList.map { it.toManga() }
+                        _uiState.value = _uiState.value.copy(
+                            mangas = mangaList,
+                            isLoading = false,
+                            errorMessage = if (mangaList.isEmpty()) "No saved favorites yet" else null
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        // Active filter is NOT favorites -> cancel active favorites collection job
+        favoritesJob?.cancel()
+        favoritesJob = null
+
         // Smart Caching: Skip refetching if parameters haven't changed and cached data is available
         if (!forceRefresh &&
             _uiState.value.mangas.isNotEmpty() &&
@@ -102,12 +142,12 @@ class BrowseViewModel : ViewModel() {
         }
     }
 
-    fun retry() {
+    fun retry(repository: MangaRepository? = null) {
         val f = cachedFilter ?: "Trending"
         val n = cachedNsfw ?: false
         val s = cachedSource ?: Sources.ATSU
         val q = cachedQuery ?: ""
         val g = cachedGenres ?: emptySet()
-        fetchScrapperData(f, n, s, q, g, forceRefresh = true)
+        fetchScrapperData(f, n, s, q, g, forceRefresh = true, repository = repository)
     }
 }
