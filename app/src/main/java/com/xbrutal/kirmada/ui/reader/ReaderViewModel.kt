@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.data.preferences.ReadingDirection
+
 data class ReaderUiState(
     val isLoadingPages: Boolean = false,
     val pagesError: String? = null,
@@ -20,6 +23,7 @@ data class ReaderUiState(
     val novelTheme: NovelThemePreset = NovelThemePreset.SEPIA,
     val novelFontSize: Float = 16f,
     val readerMode: ReaderMode = ReaderMode.HORIZONTAL_PAGER,
+    val readingDirection: ReadingDirection = ReadingDirection.LEFT_TO_RIGHT,
     // New: Persisted reading position
     val initialPage: Int = 0,
     val currentChapterUrl: String? = null
@@ -28,6 +32,10 @@ data class ReaderUiState(
 class ReaderViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(ReaderUiState())
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    fun loadPreferences(appPreferences: AppPreferences) {
+        _uiState.update { it.copy(readingDirection = appPreferences.readingDirection) }
+    }
 
     fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0) {
         val initialMode = when (manga.type) {
@@ -107,5 +115,10 @@ class ReaderViewModel : ViewModel() {
 
     fun updateReaderMode(mode: ReaderMode) {
         _uiState.update { it.copy(readerMode = mode) }
+    }
+
+    fun updateReadingDirection(direction: ReadingDirection, appPreferences: AppPreferences? = null) {
+        appPreferences?.readingDirection = direction
+        _uiState.update { it.copy(readingDirection = direction) }
     }
 }

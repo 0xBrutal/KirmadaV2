@@ -1,11 +1,7 @@
 package com.xbrutal.kirmada.ui.details
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,6 +74,7 @@ import coil.compose.AsyncImage
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
+import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.launch
 
 data class ChapterDetails(
@@ -91,13 +85,7 @@ data class ChapterDetails(
 )
 
 fun parseChapterNumber(title: String): Double? {
-    val regex = Regex("""(?i)(?:chapter|ch|c)\.?:?\s*(\d+(?:\.\d+)?)""")
-    val match = regex.find(title)
-    if (match != null) {
-        return match.groupValues[1].toDoubleOrNull()
-    }
-    val loneNumRegex = Regex("""\b(\d+(?:\.\d+)?)\b""")
-    return loneNumRegex.find(title)?.groupValues?.get(1)?.toDoubleOrNull()
+    return ChapterUtils.parseChapterNumber(title)
 }
 
 @Composable

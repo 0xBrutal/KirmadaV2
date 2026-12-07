@@ -7,6 +7,11 @@ import com.xbrutal.core.Manga.Sources
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.ui.state.ContentMode
 
+enum class ReadingDirection {
+    LEFT_TO_RIGHT, // LHS
+    RIGHT_TO_LEFT  // RHS
+}
+
 class AppPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("kirmada_prefs", Context.MODE_PRIVATE)
 
@@ -16,6 +21,7 @@ class AppPreferences(context: Context) {
         private const val KEY_CONTENT_MODE = "key_content_mode"
         private const val KEY_SOURCE = "key_source"
         private const val KEY_DNS_OPTION = "key_dns_option"
+        private const val KEY_READING_DIRECTION = "key_reading_direction"
     }
 
     var isIncognito: Boolean
@@ -58,4 +64,15 @@ class AppPreferences(context: Context) {
             }
         }
         set(value) = prefs.edit { putString(KEY_DNS_OPTION, value.name) }
+
+    var readingDirection: ReadingDirection
+        get() {
+            val name = prefs.getString(KEY_READING_DIRECTION, ReadingDirection.LEFT_TO_RIGHT.name)
+            return try {
+                ReadingDirection.valueOf(name ?: ReadingDirection.LEFT_TO_RIGHT.name)
+            } catch (_: Exception) {
+                ReadingDirection.LEFT_TO_RIGHT
+            }
+        }
+        set(value) = prefs.edit { putString(KEY_READING_DIRECTION, value.name) }
 }
