@@ -35,14 +35,19 @@ class ReaderViewModel : ViewModel() {
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
     fun loadPreferences(appPreferences: AppPreferences) {
-        _uiState.update { it.copy(readingDirection = appPreferences.readingDirection) }
+        _uiState.update {
+            it.copy(
+                readingDirection = appPreferences.readingDirection,
+                readerMode = appPreferences.defaultReaderMode
+            )
+        }
     }
 
-    fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0) {
+    fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0, defaultMode: ReaderMode? = null) {
         val initialMode = when (manga.type) {
             MangaType.NOVEL -> ReaderMode.NOVEL_TEXT
             MangaType.MANHWA -> ReaderMode.WEBTOON_VERTICAL
-            else -> ReaderMode.HORIZONTAL_PAGER
+            else -> defaultMode ?: _uiState.value.readerMode
         }
 
         _uiState.update {
@@ -135,7 +140,8 @@ class ReaderViewModel : ViewModel() {
         _uiState.update { it.copy(novelFontSize = fontSize) }
     }
 
-    fun updateReaderMode(mode: ReaderMode) {
+    fun updateReaderMode(mode: ReaderMode, appPreferences: AppPreferences? = null) {
+        appPreferences?.defaultReaderMode = mode
         _uiState.update { it.copy(readerMode = mode) }
     }
 

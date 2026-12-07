@@ -53,8 +53,10 @@ import com.google.gson.reflect.TypeToken
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.db.HistoryEntity
+import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
+import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,11 +69,14 @@ fun MoreScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val appPreferences = remember(context) { AppPreferences(context) }
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
     val coroutineScope = rememberCoroutineScope()
 
     var showDnsDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var showReaderModeDialog by remember { mutableStateOf(false) }
+    var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
 
     val exportHistoryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -187,10 +192,17 @@ fun MoreScreen(
                     icon = Icons.Default.Palette
                 )
 
+                val readerModeSubtitle = when (currentReaderMode) {
+                    ReaderMode.HORIZONTAL_PAGER -> "Horizontal Pager / Single Page Swipe Mode"
+                    ReaderMode.WEBTOON_VERTICAL -> "Vertical Scroll / Webtoon Continuous Mode"
+                    ReaderMode.NOVEL_TEXT -> "Novel / Clean Text Mode"
+                }
+
                 SettingSimpleItem(
                     title = "Reader Reading Mode",
-                    subtitle = "Vertical Scroll / Webtoon Continuous Mode",
-                    icon = Icons.AutoMirrored.Filled.MenuBook
+                    subtitle = readerModeSubtitle,
+                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                    onClick = { showReaderModeDialog = true }
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -335,6 +347,76 @@ fun MoreScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDnsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    // Reader Mode Selection Dialog
+    if (showReaderModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showReaderModeDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "Select Default Reading Mode",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                ) {
+                    ReaderMode.entries.forEach { mode ->
+                        val optionText = when (mode) {
+                            ReaderMode.HORIZONTAL_PAGER -> "Manga (Horizontal Pager)"
+                            ReaderMode.WEBTOON_VERTICAL -> "Webtoon (Vertical Scroll)"
+                            ReaderMode.NOVEL_TEXT -> "Novel (Clean Text)"
+                        }
+
+                        val isSelected = currentReaderMode == mode
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = {
+                                        appPreferences.defaultReaderMode = mode
+                                        currentReaderMode = mode
+                                        showReaderModeDialog = false
+                                    },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null
+                            )
+                            Text(
+                                text = optionText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReaderModeDialog = false }) {
                     Text("Close")
                 }
             }

@@ -106,7 +106,7 @@ fun MangaReaderScreen(
     }
 
     LaunchedEffect(manga.id, chapterUrl) {
-        viewModel.initReader(manga, chapterUrl)
+        viewModel.initReader(manga, chapterUrl, defaultMode = appPreferences.defaultReaderMode)
     }
 
     val chapters = manga.chapters
@@ -449,7 +449,7 @@ fun MangaReaderScreen(
                         ReaderMode.entries.forEachIndexed { index, mode ->
                             SegmentedButton(
                                 selected = uiState.readerMode == mode,
-                                onClick = { viewModel.updateReaderMode(mode) },
+                                onClick = { viewModel.updateReaderMode(mode, appPreferences) },
                                 shape = SegmentedButtonDefaults.itemShape(index, ReaderMode.entries.size)
                             ) {
                                 Text(
