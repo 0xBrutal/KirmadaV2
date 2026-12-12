@@ -7,9 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.utils.GenreProvider
 
 enum class ContentMode(val label: String) {
     READING("Reading"),
@@ -37,7 +39,7 @@ class AppState(private val preferences: AppPreferences? = null) {
 
     var selectedGenre by mutableStateOf<String?>(null)
 
-    var selectedGenresSet by mutableStateOf<Set<String>>(emptySet())
+    var selectedGenresSet by mutableStateOf<Set<MangaGenre>>(emptySet())
         private set
 
     fun updateContentMode(mode: ContentMode) {
@@ -46,6 +48,10 @@ class AppState(private val preferences: AppPreferences? = null) {
     }
 
     fun updateSelectedSource(source: Sources) {
+        if (selectedSource != source) {
+            selectedGenresSet = emptySet()
+            selectedGenre = null
+        }
         selectedSource = source
         preferences?.selectedSource = source
     }
@@ -63,8 +69,19 @@ class AppState(private val preferences: AppPreferences? = null) {
         selectedGenre = genre
     }
 
-    fun updateSelectedGenresSet(genres: Set<String>) {
+    fun updateSelectedGenresSet(genres: Set<MangaGenre>) {
         selectedGenresSet = genres
+    }
+
+    fun selectGenreByName(genreName: String) {
+        val matchedGenre = GenreProvider.getGenresForSource(selectedSource).find {
+            it.name.equals(genreName, ignoreCase = true) || it.tag.equals(genreName, ignoreCase = true)
+        }
+        if (matchedGenre != null) {
+            updateSelectedGenresSet(setOf(matchedGenre))
+        } else {
+            updateSelectedGenresSet(emptySet())
+        }
     }
 
     fun toggleIncognito() {

@@ -59,6 +59,7 @@ fun HomeScreen(
     appState: AppState,
     onOpenSidebar: () -> Unit,
     onMangaSelect: (Manga) -> Unit,
+    onContinueReading: ((Manga, String, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel()
 ) {
@@ -135,6 +136,17 @@ fun HomeScreen(
                     currentChapter = mostRecentRecord.currentChapter,
                     lastReadTime = mostRecentRecord.lastReadTime,
                     onClick = { onMangaSelect(mostRecentRecord.manga) },
+                    onContinueClick = {
+                        if (onContinueReading != null) {
+                            onContinueReading(
+                                mostRecentRecord.manga,
+                                mostRecentRecord.currentChapter,
+                                mostRecentRecord.lastReadChapterUrl
+                            )
+                        } else {
+                            onMangaSelect(mostRecentRecord.manga)
+                        }
+                    },
                     onLongClick = { recordToDelete = mostRecentRecord }
                 )
             }

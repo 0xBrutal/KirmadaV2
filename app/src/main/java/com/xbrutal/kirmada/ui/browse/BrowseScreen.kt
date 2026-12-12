@@ -188,7 +188,7 @@ fun BrowseScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             val bannerTitle = when {
                 uiState.searchQuery.isNotBlank() -> "Search: \"${uiState.searchQuery}\""
-                appState.selectedGenresSet.isNotEmpty() -> "Genres: ${appState.selectedGenresSet.joinToString(", ")}"
+                appState.selectedGenresSet.isNotEmpty() -> "Genres: ${appState.selectedGenresSet.joinToString(", ") { it.name }}"
                 else -> appState.activeFilter
             }
 

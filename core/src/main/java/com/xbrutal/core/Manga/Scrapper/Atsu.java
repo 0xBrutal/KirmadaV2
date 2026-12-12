@@ -13,7 +13,6 @@ import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
 import com.xbrutal.core.Manga.Sources;
-import com.xbrutal.core.Manga.Utils.AtsuGenreFetcher;
 import com.xbrutal.core.Manga.Utils.Validator;
 import com.xbrutal.core.Utils.NetworkHelper;
 

@@ -17,6 +17,7 @@ import java.util.Locale
 data class HistoryMangaRecord(
     val manga: Manga,
     val currentChapter: String,
+    val lastReadChapterUrl: String,
     val progress: Float, // 0.0 to 1.0
     val lastReadTime: String,
     val dateCategory: String
@@ -35,6 +36,7 @@ class HomeViewModel : ViewModel() {
                     HistoryMangaRecord(
                         manga = manga,
                         currentChapter = entity.lastReadChapterTitle.ifEmpty { "Ch. 1" },
+                        lastReadChapterUrl = entity.lastReadChapterUrl,
                         progress = entity.progress,
                         lastReadTime = timeStr,
                         dateCategory = category

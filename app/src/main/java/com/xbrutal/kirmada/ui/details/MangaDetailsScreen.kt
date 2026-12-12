@@ -127,6 +127,7 @@ fun MangaDetailsScreen(
 
     // Trigger async details fetching, favorite & history observing on launch
     LaunchedEffect(manga.id) {
+        viewModel.resetStateIfNewManga(manga.id)
         viewModel.observeFavoriteStatus(repository, manga.id)
         viewModel.observeHistoryStatus(repository, manga.id)
         viewModel.loadMangaDetails(manga, repository)
@@ -314,7 +315,7 @@ fun MangaDetailsScreen(
 
                             // Start / Resume Reading Button
                             val hasHistory = !uiState.lastReadChapterTitle.isNullOrBlank() && !uiState.lastReadChapterUrl.isNullOrBlank()
-                            val buttonText = if (hasHistory) "Resume: ${uiState.lastReadChapterTitle}" else "Start Reading"
+                            val buttonText = if (hasHistory) "Resume Reading" else "Start Reading"
 
                             Button(
                                 onClick = {
@@ -348,13 +349,7 @@ fun MangaDetailsScreen(
                                     text = buttonText,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        velocity = 30.dp,
-                                        repeatDelayMillis = 1500,
-                                        initialDelayMillis = 1500
-                                    )
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -398,6 +393,36 @@ fun MangaDetailsScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
+                            val maxChapterNum = remember(chaptersList) {
+                                chaptersList.mapNotNull { it.number }.maxOrNull()
+                            }
+                            val latestChapterDisplay = remember(chaptersList, maxChapterNum) {
+                                if (chaptersList.isEmpty()) {
+                                    "Loading..."
+                                } else if (maxChapterNum != null) {
+                                    "Ch. ${if (maxChapterNum % 1.0 == 0.0) maxChapterNum.toInt().toString() else maxChapterNum.toString()}"
+                                } else {
+                                    chaptersList.firstOrNull()?.title ?: "Unknown"
+                                }
+                            }
+
+                            // Chapter Reading Stats Row (Last Read & Latest Chapter)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                DetailItem(
+                                    label = "Last Read",
+                                    value = uiState.lastReadChapterTitle ?: "Not Started"
+                                )
+                                DetailItem(
+                                    label = "Latest Chapter",
+                                    value = latestChapterDisplay
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
                             // Full Authors Row (supports List<String>)
                             val authorsList = remember(manga, uiState.detailsVersion) { manga.author }
                             if (!authorsList.isNullOrEmpty()) {
@@ -434,17 +459,18 @@ fun MangaDetailsScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     genres.forEach { genre ->
+                                        val genreName = genre.name ?: genre.tag ?: ""
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
                                             color = MaterialTheme.colorScheme.secondaryContainer,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .clickable(enabled = onGenreClick != null) {
-                                                    onGenreClick?.invoke(genre)
+                                                    onGenreClick?.invoke(genreName)
                                                 }
                                         ) {
                                             Text(
-                                                text = genre,
+                                                text = genreName,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -756,7 +782,12 @@ fun MangaDetailsScreenPreview() {
         status = MangaStatus.ONGOING
         type = MangaType.MANHWA
         rating = 4.9f
-        setGenres(listOf("Action", "Fantasy", "Manhwa", "Supernatural"))
+        setGenres(listOf(
+            com.xbrutal.core.Manga.MangaGenre("1", "Action", "action"),
+            com.xbrutal.core.Manga.MangaGenre("2", "Fantasy", "fantasy"),
+            com.xbrutal.core.Manga.MangaGenre("3", "Manhwa", "manhwa"),
+            com.xbrutal.core.Manga.MangaGenre("4", "Supernatural", "supernatural")
+        ))
         description = "10 years ago, after 'the Gate' opened, Sung Jin-Woo became an E-rank hunter. Soon he gains the ability to level up infinitely."
     }
     com.xbrutal.kirmada.ui.theme.KirmadaTheme {

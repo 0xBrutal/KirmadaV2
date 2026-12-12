@@ -63,6 +63,7 @@ fun MangaCard(
     downloadedChapterCount: Int = 0,
     downloadedSizeMB: Float = 0f,
     onClick: () -> Unit,
+    onContinueClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
 ) {
     when (variant) {
@@ -73,6 +74,7 @@ fun MangaCard(
                 currentChapter = currentChapter,
                 lastReadTime = lastReadTime,
                 onClick = onClick,
+                onContinueClick = onContinueClick,
                 onLongClick = onLongClick,
                 modifier = modifier
             )
@@ -108,6 +110,7 @@ private fun HeroMangaCard(
     currentChapter: String,
     lastReadTime: String,
     onClick: () -> Unit,
+    onContinueClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -250,7 +253,7 @@ private fun HeroMangaCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Button(
-                onClick = onClick,
+                onClick = { onContinueClick?.invoke() ?: onClick() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
