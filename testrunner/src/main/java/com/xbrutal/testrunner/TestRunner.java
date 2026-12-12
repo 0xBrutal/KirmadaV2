@@ -3,6 +3,7 @@ package com.xbrutal.testrunner;
 import com.xbrutal.core.Manga.Listener.DetailsListener;
 import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
+import com.xbrutal.core.Manga.Scrapper.Atsu;
 import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
 import com.xbrutal.core.Manga.Scrapper.MangaDot;
 import com.xbrutal.core.Manga.Sources;

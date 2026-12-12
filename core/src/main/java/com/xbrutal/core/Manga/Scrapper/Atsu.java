@@ -9,6 +9,7 @@ import com.xbrutal.core.Manga.Listener.PageListener;
 import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.MangaChapter;
+import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
 import com.xbrutal.core.Manga.Sources;
@@ -77,7 +78,7 @@ public class Atsu implements BaseScrapper{
     }
 
     @Override
-    public void onHomePage(List<String> genres, boolean isNSFW, ResultListener listener) {
+    public void onHomePage(List<MangaGenre> genres, boolean isNSFW, ResultListener listener) {
         threads.execute(() -> {
             try{
                 List<Manga> mangas = new ArrayList<>();
@@ -202,10 +203,12 @@ public class Atsu implements BaseScrapper{
                 manga.setScanlators(scans);
 
                 JsonArray genreArray = page.get("genres").getAsJsonArray();
-                List<String> genre = new ArrayList<>();
+                List<MangaGenre> genre = new ArrayList<>();
                 for(int i = 0; i < genreArray.size(); i++){
                     JsonObject gen = genreArray.get(i).getAsJsonObject();
-                    genre.add(gen.get("name").getAsString());
+                    String id = gen.get("id").getAsString();
+                    String name = gen.get("name").getAsString();
+                    genre.add(new MangaGenre(id, name, name));
                 }
                 manga.setGenres(genre);
 
@@ -289,11 +292,11 @@ public class Atsu implements BaseScrapper{
         });
     }
 
-    public String genreUrlBuilder(List<String> genres, boolean isNSFW){
+    public String genreUrlBuilder(List<MangaGenre> genres, boolean isNSFW){
         String url = baseUrl + "/collections/manga/documents/search";
 
         String genreFilter = genres.stream()
-                .map(AtsuGenreFetcher::getId)
+                .map(MangaGenre::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .map(id -> "genreIds:=`" + id + "`")

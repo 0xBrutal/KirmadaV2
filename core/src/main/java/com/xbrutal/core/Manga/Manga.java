@@ -59,7 +59,7 @@ public class Manga {
     private List<String> author;
     private Map<String, String> scanlators;
     private float rating;
-    private List<String> genres;
+    private List<MangaGenre> genres;
     private boolean isNSFW;
     private boolean isOFFLINE;
     private List<MangaChapter> chapters;
@@ -118,11 +118,11 @@ public class Manga {
         notifyChange();
     }
 
-    public List<String> getGenres() {
+    public List<MangaGenre> getGenres() {
         return genres;
     }
 
-    public void setGenres(List<String> genres) {
+    public void setGenres(List<MangaGenre> genres) {
         this.genres = genres;
         notifyChange();
     }

@@ -8,6 +8,7 @@ import com.xbrutal.core.Manga.Listener.PageListener;
 import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.MangaChapter;
+import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.Sources;
 import com.xbrutal.core.Manga.Utils.Validator;
@@ -17,14 +18,19 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 public class MangaDot implements BaseScrapper{
     private static final ExecutorService threads = Executors.newFixedThreadPool(3);
@@ -75,12 +81,36 @@ public class MangaDot implements BaseScrapper{
 
 
     @Override
-    public void onHomePage(List<String> genres, boolean isNSFW, ResultListener listener) {
+    public void onHomePage(List<MangaGenre> genres, boolean isNSFW, ResultListener listener) {
         threads.execute(() -> {
             try{
                 List<Manga> mangas = new ArrayList<>();
 
-                //TODO
+                String url = genreUrlBuilder(genres);
+
+                String json = NetworkHelper.getResponseJson(url);
+                JsonObject result = JsonParser.parseString(json).getAsJsonObject();
+                JsonArray items = result.getAsJsonArray("manga_list");
+                for (int i = 0; i < items.size(); i++) {
+                    JsonObject item = items.get(i).getAsJsonObject();
+                    String id = item.get("id").getAsString();
+                    String title = item.get("title").getAsString();
+                    String itemUrl = baseUrl + "/manga/" + id;
+                    String poster = baseUrl + item.get("photo").getAsString();
+
+                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    manga.setOFFLINE(false);
+
+                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
+                    String type = item.get("country_of_origin").getAsString();
+                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+
+                    manga.setNSFW(nsfwFlag);
+                    manga.setRating(rate);
+                    manga.setType(Validator.parseTypeByCountry(type));
+
+                    mangas.add(manga);
+                }
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
@@ -154,9 +184,9 @@ public class MangaDot implements BaseScrapper{
                 manga.setAuthor(authors);
 
                 Elements genresElements = doc.select("div.flex.flex-wrap.items-center.gap-1\\.5").get(1).select("a");
-                List<String> genres = new ArrayList<>();
+                List<MangaGenre> genres = new ArrayList<>();
                 for(Element ele : genresElements){
-                    genres.add(ele.text());
+                    genres.add(new MangaGenre("0", ele.text(), ele.text()));
                 }
                 manga.setGenres(genres);
 
@@ -201,10 +231,41 @@ public class MangaDot implements BaseScrapper{
     public void onPages(Manga manga, String chUrl, PageListener listener) {
         threads.execute(() -> {
             try{
+                Map<Integer, String> pages = new TreeMap<>();
+                String url = baseUrl + "/api/uploads/" + chUrl + "/images";
 
+                String json = NetworkHelper.getResponseJson(url);
+                JsonArray images = JsonParser.parseString(json).getAsJsonObject().get("images").getAsJsonArray();
+
+                for(int i = 0; i< images.size(); i++){
+                    JsonObject img = images.get(i).getAsJsonObject();
+                    pages.put(i + 1, img.get("url").getAsString());
+                }
+
+                listener.onPages(pages);
             } catch (Exception e) {
                 listener.onError(e.getMessage());
             }
         });
+    }
+
+    public String genreUrlBuilder(List<MangaGenre> genres) {
+        String url = baseUrl + "/api/search";
+
+        String genreFilter = genres.stream()
+                .map(MangaGenre::getName)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.joining(","));
+
+        try {
+            return url
+                    + "?genres=" + URLEncoder.encode(genreFilter, "UTF-8")
+                    + "&sortBy=latest"
+                    + "&sortOrder=desc"
+                    + "&limit=40";
+        } catch (UnsupportedEncodingException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
