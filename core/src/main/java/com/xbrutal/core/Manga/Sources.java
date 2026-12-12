@@ -1,5 +1,6 @@
 package com.xbrutal.core.Manga;
 
 public enum Sources {
-    ATSU
+    ATSU,
+    MANGADOT
 }

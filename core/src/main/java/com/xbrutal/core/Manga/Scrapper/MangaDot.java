@@ -1,0 +1,210 @@
+package com.xbrutal.core.Manga.Scrapper;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.xbrutal.core.Manga.Listener.DetailsListener;
+import com.xbrutal.core.Manga.Listener.PageListener;
+import com.xbrutal.core.Manga.Listener.ResultListener;
+import com.xbrutal.core.Manga.Manga;
+import com.xbrutal.core.Manga.MangaChapter;
+import com.xbrutal.core.Manga.MangaStatus;
+import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Manga.Utils.Validator;
+import com.xbrutal.core.Utils.NetworkHelper;
+
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
+
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MangaDot implements BaseScrapper{
+    private static final ExecutorService threads = Executors.newFixedThreadPool(3);
+    private static final String baseUrl = "https://mangadot.net";
+
+    @Override
+    public void onHomePage(boolean isUpdates, boolean isNSFW, ResultListener listener) {
+        threads.execute(() -> {
+            try{
+                List<Manga> mangas = new ArrayList<>();
+
+                String url = baseUrl
+                        + "/api/manga/section?id="
+                        + (isUpdates ? "latest_updates" : "trending")
+                        + "&limit=40&adult="
+                        + (isNSFW ? 1 : 0);
+
+                String json = NetworkHelper.getResponseJson(url);
+                JsonObject result = JsonParser.parseString(json).getAsJsonObject();
+                JsonArray items = result.getAsJsonArray("items");
+                for (int i = 0; i < items.size(); i++) {
+                    JsonObject item = items.get(i).getAsJsonObject();
+                    String id = item.get("id").getAsString();
+                    String title = item.get("title").getAsString();
+                    String itemUrl = baseUrl + "/manga/" + id;
+                    String poster = baseUrl + item.get("photo").getAsString();
+
+                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    manga.setOFFLINE(false);
+
+                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
+                    String type = item.get("country_of_origin").getAsString();
+                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+
+                    manga.setNSFW(nsfwFlag);
+                    manga.setRating(rate);
+                    manga.setType(Validator.parseTypeByCountry(type));
+
+                    mangas.add(manga);
+                }
+
+                listener.onMangas(mangas);
+            } catch (Exception e) {
+                listener.onError(e.getMessage(), Sources.MANGADOT);
+            }
+        });
+    }
+
+
+    @Override
+    public void onHomePage(List<String> genres, boolean isNSFW, ResultListener listener) {
+        threads.execute(() -> {
+            try{
+                List<Manga> mangas = new ArrayList<>();
+
+                //TODO
+
+                listener.onMangas(mangas);
+            } catch (Exception e) {
+                listener.onError(e.getMessage(), Sources.MANGADOT);
+            }
+        });
+    }
+
+    @Override
+    public void onSearchResult(String text, boolean isNSFW, ResultListener listener) {
+        threads.execute(() -> {
+            try{
+                List<Manga> mangas = new ArrayList<>();
+
+                String url = baseUrl
+                        + "/api/search?search="
+                        + URLEncoder.encode(text)
+                        + "&limit=40";
+
+                String json = NetworkHelper.getResponseJson(url);
+                JsonObject result = JsonParser.parseString(json).getAsJsonObject();
+                JsonArray items = result.getAsJsonArray("manga_list");
+                for (int i = 0; i < items.size(); i++) {
+                    JsonObject item = items.get(i).getAsJsonObject();
+                    String id = item.get("id").getAsString();
+                    String title = item.get("title").getAsString();
+                    String itemUrl = baseUrl + "/manga/" + id;
+                    String poster = baseUrl + item.get("photo").getAsString();
+
+                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    manga.setOFFLINE(false);
+
+                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
+                    String type = item.get("country_of_origin").getAsString();
+                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+
+                    manga.setNSFW(nsfwFlag);
+                    manga.setRating(rate);
+                    manga.setType(Validator.parseTypeByCountry(type));
+
+                    mangas.add(manga);
+                }
+
+                listener.onMangas(mangas);
+            } catch (Exception e) {
+                listener.onError(e.getMessage(), Sources.MANGADOT);
+            }
+        });
+    }
+
+    @Override
+    public void onMangaDetails(Manga manga, DetailsListener listener) {
+        threads.execute(() -> {
+            try{
+                Document doc = NetworkHelper.getDocument(manga.getUrl());
+
+                Element descElement = doc.selectFirst("div.max-w-3xl").selectFirst("p");
+                assert descElement != null;
+                String desc = descElement.text();
+
+                Element statusElement = doc.selectFirst("span.inline-flex.items-center.gap-1\\.5");
+                assert  statusElement != null;
+                String status = statusElement.text();
+
+                manga.setStatus(MangaStatus.valueOf(status.toUpperCase()));
+                manga.setDescription(desc);
+
+                Element authorElement = doc.selectFirst("a[href*=/search?author=]");
+                assert authorElement != null;
+                List<String> authors = Collections.singletonList(authorElement.text());
+                manga.setAuthor(authors);
+
+                Elements genresElements = doc.select("div.flex.flex-wrap.items-center.gap-1\\.5").get(1).select("a");
+                List<String> genres = new ArrayList<>();
+                for(Element ele : genresElements){
+                    genres.add(ele.text());
+                }
+                manga.setGenres(genres);
+
+                getChapters(manga, listener);
+            } catch (Exception e) {
+                listener.onError(e.getMessage());
+            }
+        });
+    }
+
+    private void getChapters(Manga manga, DetailsListener listener){
+        threads.execute(() -> {
+            try{
+                String url = baseUrl + "/api/manga/" + manga.getId() + "chapters/list";
+
+                Map<String, String> scanlators = new HashMap<>();
+                List<MangaChapter> chapters = new ArrayList<>();
+
+                String json = NetworkHelper.getResponseJson(url);
+                JsonArray chaptersArray = JsonParser.parseString(json).getAsJsonArray();
+
+                for(int i = 0; i < chaptersArray.size(); i++){
+                    JsonObject chapter = chaptersArray.get(i).getAsJsonObject();
+                    String scanId = chapter.get("group_id").getAsString();
+                    String scanName = chapter.get("group_name").getAsString();
+                    if(!scanlators.containsKey(scanId)) scanlators.put(scanId, scanName);
+
+                    String chId = chapter.get("id").getAsString();
+                    String chName = chapter.get("chapter_title").getAsString();
+                    chapters.add(new MangaChapter(scanName, chName, chId));
+                }
+
+                manga.setScanlators(scanlators);
+                manga.setChapters(chapters);
+            } catch (Exception e) {
+                listener.onError(e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    public void onPages(Manga manga, String chUrl, PageListener listener) {
+        threads.execute(() -> {
+            try{
+
+            } catch (Exception e) {
+                listener.onError(e.getMessage());
+            }
+        });
+    }
+}

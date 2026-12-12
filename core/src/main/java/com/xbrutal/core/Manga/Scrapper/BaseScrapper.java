@@ -17,7 +17,9 @@ public interface BaseScrapper {
     void onHomePage(List<String> genres, boolean isNSFW, ResultListener listener);
     void onSearchResult(String text, boolean isNSFW, ResultListener listener);
 
-    //Others
+    //authors, scans, status, genres, chapters, description
     void onMangaDetails(Manga manga, DetailsListener listener);
+
+    //just pages
     void onPages(Manga manga, String chUrl, PageListener listener);
 }

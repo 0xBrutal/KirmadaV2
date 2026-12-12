@@ -1,6 +1,5 @@
 package com.xbrutal.core.Manga.Utils;
 
-import java.util.Locale;
 import java.util.Map;
 
 public final class AtsuGenreFetcher {
@@ -55,6 +54,6 @@ public final class AtsuGenreFetcher {
 
     public static Integer getId(String name) {
         if (name == null) return null;
-        return LOOKUP.get(name.trim().toLowerCase(Locale.ROOT));
+        return LOOKUP.get(name.trim().toLowerCase());
     }
 }
