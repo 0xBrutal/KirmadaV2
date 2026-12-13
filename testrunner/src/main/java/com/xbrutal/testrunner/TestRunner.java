@@ -12,13 +12,13 @@ import java.util.List;
 
 public class TestRunner {
     static void main() {
-        BaseScrapper src = new MangaDot();
+        BaseScrapper src = new Atsu();
         System.out.println("Attaching debugger.... ");
 
         DetailsListener l = errorMessage -> System.err.println("Error: " + errorMessage);
-        src.onMangaDetails(new Manga("69", "Test", "https://mangadot.net/manga/72808", "https://mangadot.net/manga/72808", Sources.MANGADOT), l);
+        //src.onMangaDetails(new Manga("852", "Test", "https://mangadot.net/manga/852", "https://mangadot.net/manga/72808", Sources.MANGADOT), l);
 
-        /*src.onHomePage(false, false, new ResultListener() {
+        ResultListener l1 = new ResultListener() {
             @Override
             public void onMangas(List<Manga> mangas) {
                 System.out.println("Success! Fetched " + mangas.size() + " mangas:");
@@ -29,7 +29,9 @@ public class TestRunner {
             public void onError(String errorMessage, Sources src) {
                 System.err.println("Error from source " + src + ": " + errorMessage);
             }
-        });*/
+        };
+
+        src.onHomePage(false, false, l1);
 
         // Wait for async execution thread
         try {

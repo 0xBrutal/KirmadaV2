@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 
 public class Atsu implements BaseScrapper{
 
-    private static final ExecutorService threads = Executors.newFixedThreadPool(3);
+    private static final ExecutorService threads = Executors.newFixedThreadPool(5);
     private static final String baseUrl = "https://atsu.moe";
     private static final String cdnUrl = "https://cdn.atsu.moe";
 
@@ -260,7 +260,6 @@ public class Atsu implements BaseScrapper{
                 }
 
                 listener.onPages(pages);
-
             } catch (Exception e) {
                 listener.onError(e.getMessage());
             }
@@ -278,10 +277,11 @@ public class Atsu implements BaseScrapper{
 
                 for (int i = 0; i < items.size(); i++){
                     JsonObject item = items.get(i).getAsJsonObject();
+                    String number = item.get("number").getAsString();
                     String provider = item.get("scanlationMangaId").getAsString();
                     String title = item.get("title").getAsString();
                     String chId = item.get("id").getAsString(); //we are taking id for easy use in getPages
-                    chapters.add(new MangaChapter(provider, title, chId));
+                    chapters.add(new MangaChapter(number, provider, title, chId));
                 }
 
                 manga.setChapters(chapters);

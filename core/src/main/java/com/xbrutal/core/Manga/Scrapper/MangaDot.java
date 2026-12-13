@@ -1,6 +1,7 @@
 package com.xbrutal.core.Manga.Scrapper;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.xbrutal.core.Manga.Listener.DetailsListener;
@@ -20,7 +21,6 @@ import org.jsoup.select.Elements;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 public class MangaDot implements BaseScrapper{
-    private static final ExecutorService threads = Executors.newFixedThreadPool(3);
+    private static final ExecutorService threads = Executors.newFixedThreadPool(5);
     private static final String baseUrl = "https://mangadot.net";
 
     @Override
@@ -61,9 +61,16 @@ public class MangaDot implements BaseScrapper{
                     Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
                     manga.setOFFLINE(false);
 
-                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
-                    String type = item.get("country_of_origin").getAsString();
-                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+                    JsonElement ele;
+
+                    ele = item.get("is_blurworthy");
+                    boolean nsfwFlag = !ele.isJsonNull() && ele.getAsBoolean();
+
+                    ele = item.get("country_of_origin");
+                    String type = !ele.isJsonNull() ? ele.getAsString() : "KR";
+
+                    ele = item.get("avg_rating");
+                    float rate = !ele.isJsonNull() ? ele.getAsFloat() : 0f;
 
                     manga.setNSFW(nsfwFlag);
                     manga.setRating(rate);
@@ -101,9 +108,16 @@ public class MangaDot implements BaseScrapper{
                     Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
                     manga.setOFFLINE(false);
 
-                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
-                    String type = item.get("country_of_origin").getAsString();
-                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+                    JsonElement ele;
+
+                    ele = item.get("is_blurworthy");
+                    boolean nsfwFlag = !ele.isJsonNull() && ele.getAsBoolean();
+
+                    ele = item.get("country_of_origin");
+                    String type = !ele.isJsonNull() ? ele.getAsString() : "KR";
+
+                    ele = item.get("avg_rating");
+                    float rate = !ele.isJsonNull() ? ele.getAsFloat() : 0f;
 
                     manga.setNSFW(nsfwFlag);
                     manga.setRating(rate);
@@ -143,9 +157,16 @@ public class MangaDot implements BaseScrapper{
                     Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
                     manga.setOFFLINE(false);
 
-                    boolean nsfwFlag = item.get("is_blurworthy").getAsBoolean();
-                    String type = item.get("country_of_origin").getAsString();
-                    float rate = item.has("avg_rating") ? item.get("avg_rating").getAsFloat() : 0f;
+                    JsonElement ele;
+
+                    ele = item.get("is_blurworthy");
+                    boolean nsfwFlag = !ele.isJsonNull() && ele.getAsBoolean();
+
+                    ele = item.get("country_of_origin");
+                    String type = !ele.isJsonNull() ? ele.getAsString() : "KR";
+
+                    ele = item.get("avg_rating");
+                    float rate = !ele.isJsonNull() ? ele.getAsFloat() : 0f;
 
                     manga.setNSFW(nsfwFlag);
                     manga.setRating(rate);
@@ -156,6 +177,7 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
+                e.printStackTrace();
                 listener.onError(e.getMessage(), Sources.MANGADOT);
             }
         });
@@ -200,7 +222,7 @@ public class MangaDot implements BaseScrapper{
     private void getChapters(Manga manga, DetailsListener listener){
         threads.execute(() -> {
             try{
-                String url = baseUrl + "/api/manga/" + manga.getId() + "chapters/list";
+                String url = baseUrl + "/api/manga/" + manga.getId() + "/chapters/list";
 
                 Map<String, String> scanlators = new HashMap<>();
                 List<MangaChapter> chapters = new ArrayList<>();
@@ -210,13 +232,20 @@ public class MangaDot implements BaseScrapper{
 
                 for(int i = 0; i < chaptersArray.size(); i++){
                     JsonObject chapter = chaptersArray.get(i).getAsJsonObject();
+
+                    String lang = chapter.get("language").getAsString();
+                    if(!lang.equals("en")) continue;
+
                     String scanId = chapter.get("group_id").getAsString();
-                    String scanName = chapter.get("group_name").getAsString();
+                    JsonElement scanItem = chapter.get("group_name");
+                    String scanName = scanItem.isJsonNull() ? "None" : scanItem.getAsString();
                     if(!scanlators.containsKey(scanId)) scanlators.put(scanId, scanName);
 
+                    String chNo = chapter.get("chapter_number").getAsString();
                     String chId = chapter.get("id").getAsString();
-                    String chName = chapter.get("chapter_title").getAsString();
-                    chapters.add(new MangaChapter(scanName, chName, chId));
+                    JsonElement chItem = chapter.get("chapter_title");
+                    String chName = chItem.isJsonNull() ? "None" : chItem.getAsString();
+                    chapters.add(new MangaChapter(chNo, scanName, chName, chId));
                 }
 
                 manga.setScanlators(scanlators);
@@ -239,7 +268,7 @@ public class MangaDot implements BaseScrapper{
 
                 for(int i = 0; i< images.size(); i++){
                     JsonObject img = images.get(i).getAsJsonObject();
-                    pages.put(i + 1, img.get("url").getAsString());
+                    pages.put(i + 1, baseUrl + img.get("url").getAsString());
                 }
 
                 listener.onPages(pages);
