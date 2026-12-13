@@ -194,15 +194,13 @@ public class MangaDot implements BaseScrapper{
                 String desc = descElement.text();
 
                 Element statusElement = doc.selectFirst("span.inline-flex.items-center.gap-1\\.5");
-                assert  statusElement != null;
-                String status = statusElement.text();
+                String status = statusElement == null ? "UNKNOWN" : statusElement.text();
 
                 manga.setStatus(MangaStatus.valueOf(status.toUpperCase()));
                 manga.setDescription(desc);
 
                 Element authorElement = doc.selectFirst("a[href*=/search?author=]");
-                assert authorElement != null;
-                List<String> authors = Collections.singletonList(authorElement.text());
+                List<String> authors = authorElement == null ? Collections.emptyList() : Collections.singletonList(authorElement.text());
                 manga.setAuthor(authors);
 
                 Elements genresElements = doc.select("div.flex.flex-wrap.items-center.gap-1\\.5").get(1).select("a");

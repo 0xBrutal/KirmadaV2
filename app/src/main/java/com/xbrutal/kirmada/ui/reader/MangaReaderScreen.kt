@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -49,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -355,13 +358,15 @@ fun MangaReaderScreen(
                         ) {
                             itemsIndexed(pagesList, key = { i, _ -> i }) { pageIdx, pageUrl ->
                                 var isPageLoaded by remember(pageUrl) { mutableStateOf(false) }
+                                var isPageError by remember(pageUrl) { mutableStateOf(false) }
+                                var retryKey by remember(pageUrl) { mutableIntStateOf(0) }
                                 var intrinsicAspectRatio by remember(pageUrl) { mutableFloatStateOf(0f) }
 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .then(
-                                            if (isPageLoaded) {
+                                            if (isPageLoaded && !isPageError) {
                                                 Modifier.wrapContentHeight()
                                             } else if (intrinsicAspectRatio > 0f) {
                                                 Modifier.aspectRatio(intrinsicAspectRatio)
@@ -371,22 +376,35 @@ fun MangaReaderScreen(
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(LocalContext.current)
+                                    val context = LocalContext.current
+                                    val requestModel = remember(context, pageUrl, retryKey) {
+                                        ImageRequest.Builder(context)
                                             .data(pageUrl)
+                                            .setParameter("retry_key", retryKey)
                                             .size(Size.ORIGINAL)
-                                            .build(),
+                                            .build()
+                                    }
+
+                                    AsyncImage(
+                                        model = requestModel,
                                         contentDescription = "Page ${pageIdx + 1}",
                                         contentScale = ContentScale.FillWidth,
-                                        onLoading = { isPageLoaded = false },
+                                        onLoading = {
+                                            isPageLoaded = false
+                                            isPageError = false
+                                        },
                                         onSuccess = { result ->
                                             isPageLoaded = true
+                                            isPageError = false
                                             val drawable = result.result.drawable
                                             if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
                                                 intrinsicAspectRatio = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight.toFloat()
                                             }
                                         },
-                                        onError = { isPageLoaded = true },
+                                        onError = {
+                                            isPageLoaded = true
+                                            isPageError = true
+                                        },
                                         modifier = Modifier.fillMaxWidth()
                                     )
 
@@ -405,6 +423,33 @@ fun MangaReaderScreen(
                                                 color = Color.White.copy(alpha = 0.8f),
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    } else if (isPageError) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .clickable { retryKey++ }
+                                                .padding(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.BrokenImage,
+                                                contentDescription = "Failed to load page",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(40.dp)
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(
+                                                text = "Failed to load Page ${pageIdx + 1}",
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = "Tap to retry",
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontSize = 12.sp
                                             )
                                         }
                                     }
