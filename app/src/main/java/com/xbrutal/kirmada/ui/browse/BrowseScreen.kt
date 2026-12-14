@@ -162,7 +162,13 @@ fun BrowseScreen(
         // Multi-Source Selection Tabs (Only show if not viewing local Favourites)
         if (!appState.activeFilter.equals("Favourites", ignoreCase = true) && !appState.activeFilter.equals("Favorites", ignoreCase = true)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                val sourcesList = Sources.entries.toTypedArray()
+                val sourcesList = remember(appState.isNsfwEnabled) {
+                    if (appState.isNsfwEnabled) {
+                        Sources.entries.toTypedArray()
+                    } else {
+                        Sources.entries.filter { it != Sources.MANHWA18 }.toTypedArray()
+                    }
+                }
                 PrimaryScrollableTabRow(
                     selectedTabIndex = sourcesList.indexOf(selectedSourceTab).coerceAtLeast(0),
                     edgePadding = 12.dp,

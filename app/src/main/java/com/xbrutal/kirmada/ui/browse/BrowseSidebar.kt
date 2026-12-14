@@ -1,5 +1,6 @@
 package com.xbrutal.kirmada.ui.browse
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -69,6 +70,16 @@ fun BrowseSidebar(
 
     val availableGenres = remember(appState.selectedSource) {
         GenreProvider.getGenresForSource(appState.selectedSource)
+    }
+
+    var isGenresExpanded by remember(appState.selectedSource) { mutableStateOf(false) }
+
+    val visibleGenres = remember(availableGenres, isGenresExpanded) {
+        if (isGenresExpanded || availableGenres.size <= 12) {
+            availableGenres
+        } else {
+            availableGenres.take(12)
+        }
     }
 
     var localSelectedGenres by remember(appState.selectedGenresSet, appState.selectedSource) {
@@ -156,7 +167,15 @@ fun BrowseSidebar(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            Sources.entries.forEach { source ->
+            val availableSources = remember(appState.isNsfwEnabled) {
+                if (appState.isNsfwEnabled) {
+                    Sources.entries
+                } else {
+                    Sources.entries.filter { it != Sources.MANHWA18 }
+                }
+            }
+
+            availableSources.forEach { source ->
                 val selected = appState.selectedSource == source
                 NavigationDrawerItem(
                     label = { Text(text = source.name, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
@@ -261,24 +280,45 @@ fun BrowseSidebar(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                availableGenres.forEach { genre ->
-                    val selected = localSelectedGenres.contains(genre)
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            localSelectedGenres = if (selected) {
-                                localSelectedGenres - genre
-                            } else {
-                                localSelectedGenres + genre
-                            }
-                        },
-                        label = { Text(text = genre.name, fontSize = 12.sp) }
+            if (availableGenres.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    visibleGenres.forEach { genre ->
+                        val selected = localSelectedGenres.contains(genre)
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                localSelectedGenres = if (selected) {
+                                    localSelectedGenres - genre
+                                } else {
+                                    localSelectedGenres + genre
+                                }
+                            },
+                            label = { Text(text = genre.name, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                if (availableGenres.size > 12) {
+                    Text(
+                        text = if (isGenresExpanded) "Show Less ▴" else "Show More ▾ (${availableGenres.size - 12} more)",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clickable { isGenresExpanded = !isGenresExpanded }
+                            .padding(top = 8.dp, bottom = 4.dp)
                     )
                 }
+            } else {
+                Text(
+                    text = "No genre filters available for ${appState.selectedSource.name}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))

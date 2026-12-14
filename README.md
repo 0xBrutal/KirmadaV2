@@ -11,12 +11,12 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 **Overall Progress: 0%**
 
 - [ ] Core Libraries
-- [ ] Android UI
-- [ ] Reader
+- [X] Android UI
+- [X] Reader
 - [ ] Media Player
 - [ ] Downloader
-- [ ] Network Configurations
-- [ ] Other Utilities
+- [X] Network Configurations
+- [X] Other Utilities
 
 ## Project Goals
 
@@ -29,15 +29,33 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Project Status
 
-**Planning / Not Started**
+**75% Reader**
 
-Development has not started yet. Features, architecture, and implementation details are still being planned and are subject to change.
+Development has been going smoothly with reader almost done with many sources.
+We have planned for Downloader after Reader is done.
+
+We fully acknowledge that Reader will never be 100% and will keep requiring updates.
 
 ## Platform Support
 
 **Currently planned: Android only.**
 
 Kirmada V2 is being designed specifically for Android. Desktop and other platform support are not currently part of the development roadmap.
+
+## Credits
+
+**ALL RIGHTS FOR THE CONTENTS GOES TO THEIR CORRESPONDING SOURCE**
+
+We being an independent development team does not claim any source or content to be ours. If any content shown here is rightfully yours, you can feel free to contact us to avoid showing that or taking it down at any time.
+
+**WE SUPPORT FREEDOM AND PRIVACY NOT PIRACY!!!**
+
+### Sites Used / Scrapped
+
+#### Manga / Manhwa
+    - Atsu ["https://atsu.moe"]
+    - MangaDot ["https://mangadot.net"]
+    - Manhwa18 ["https://manhwa18.net"]
 
 ## License
 
