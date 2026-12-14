@@ -58,6 +58,9 @@ class AppState(private val preferences: AppPreferences? = null) {
     var isKeepScreenOnEnabled by mutableStateOf(preferences?.isKeepScreenOnEnabled ?: true)
         private set
 
+    var isAutoCheckUpdatesEnabled by mutableStateOf(preferences?.isAutoCheckUpdatesEnabled ?: true)
+        private set
+
     var activeFilter by mutableStateOf("Trending")
         private set
 
@@ -122,6 +125,12 @@ class AppState(private val preferences: AppPreferences? = null) {
         val newValue = !isKeepScreenOnEnabled
         isKeepScreenOnEnabled = newValue
         preferences?.isKeepScreenOnEnabled = newValue
+    }
+
+    fun toggleAutoCheckUpdates() {
+        val newValue = !isAutoCheckUpdatesEnabled
+        isAutoCheckUpdatesEnabled = newValue
+        preferences?.isAutoCheckUpdatesEnabled = newValue
     }
 
     fun updateActiveFilter(filter: String) {

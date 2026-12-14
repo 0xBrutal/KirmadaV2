@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Dns
@@ -32,10 +33,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -44,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +73,8 @@ import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.utils.UpdateInfo
+import com.xbrutal.kirmada.utils.UpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,6 +121,13 @@ fun MoreScreen(
     var showReaderModeDialog by remember { mutableStateOf(false) }
     var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
     var cacheSizeStr by remember { mutableStateOf(getFormattedCacheSize(context)) }
+
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isDownloadingApk by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadedBytesStr by remember { mutableStateOf("") }
 
     val exportHistoryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -321,13 +335,131 @@ fun MoreScreen(
                     onClick = { showClearHistoryDialog = true }
                 )
 
+                val currentVersionStr = "Version 1.0.0"
+
+                SettingSimpleItem(
+                    title = "Check for Updates",
+                    subtitle = if (isCheckingUpdate) "Checking GitHub Releases..." else "$currentVersionStr • Tap to check for updates",
+                    icon = Icons.Default.SystemUpdate,
+                    onClick = {
+                        if (isCheckingUpdate) return@SettingSimpleItem
+                        isCheckingUpdate = true
+                        coroutineScope.launch {
+                            val release = UpdateManager.fetchLatestRelease()
+                            isCheckingUpdate = false
+                            if (release != null && UpdateManager.isUpdateAvailable("1.0.0", release.versionName)) {
+                                updateInfo = release
+                                showUpdateDialog = true
+                            } else if (release != null) {
+                                Toast.makeText(context, "Kirmada is up to date! (${release.tagName})", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Failed to check for updates", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                )
+
+                SettingToggleItem(
+                    title = "Auto-Check Updates on Launch",
+                    subtitle = "Automatically check for new GitHub releases on app startup",
+                    icon = Icons.Default.CloudDownload,
+                    checked = appState.isAutoCheckUpdatesEnabled,
+                    onCheckedChange = { appState.toggleAutoCheckUpdates() }
+                )
+
                 SettingSimpleItem(
                     title = "About Kirmada",
-                    subtitle = "Version 1.0 • Built with Material 3 & Jetpack Compose",
+                    subtitle = "$currentVersionStr • Built with Material 3 & Jetpack Compose",
                     icon = Icons.Default.Info
                 )
             }
         }
+    }
+
+    // Update Available Dialog
+    if (showUpdateDialog && updateInfo != null) {
+        val release = updateInfo!!
+        AlertDialog(
+            onDismissRequest = {
+                if (!isDownloadingApk) showUpdateDialog = false
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(text = "New Update Available (${release.tagName})", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = release.releaseTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = release.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                    if (isDownloadingApk) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Downloading update... ${(downloadProgress * 100).toInt()}% ($downloadedBytesStr)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isDownloadingApk,
+                    onClick = {
+                        isDownloadingApk = true
+                        coroutineScope.launch {
+                            val apkFile = UpdateManager.downloadApk(context, release.downloadUrl) { progress, downloadedBytes, totalBytes ->
+                                downloadProgress = progress
+                                val downMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
+                                val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))
+                                downloadedBytesStr = "$downMb MB / $totalMb MB"
+                            }
+                            isDownloadingApk = false
+                            if (apkFile != null) {
+                                showUpdateDialog = false
+                                UpdateManager.installApk(context, apkFile)
+                            } else {
+                                Toast.makeText(context, "Failed to download update APK", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (isDownloadingApk) "Downloading..." else "Update Now")
+                }
+            },
+            dismissButton = {
+                if (!isDownloadingApk) {
+                    TextButton(onClick = { showUpdateDialog = false }) {
+                        Text("Later")
+                    }
+                }
+            }
+        )
     }
 
     // App Theme Dialog

@@ -3,19 +3,37 @@ package com.xbrutal.kirmada
 import android.app.Activity
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.preferences.StartupTab
@@ -38,6 +58,8 @@ import com.xbrutal.kirmada.ui.reader.MangaReaderScreen
 import com.xbrutal.kirmada.ui.state.AppState
 import com.xbrutal.kirmada.ui.state.rememberAppState
 import com.xbrutal.kirmada.ui.theme.KirmadaTheme
+import com.xbrutal.kirmada.utils.UpdateInfo
+import com.xbrutal.kirmada.utils.UpdateManager
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -75,6 +97,23 @@ fun KirmadaApp(
             }
         }
         onDispose { }
+    }
+
+    // Background check for updates on app startup if enabled
+    var autoUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showAutoUpdateDialog by remember { mutableStateOf(false) }
+    var isDownloadingAutoApk by remember { mutableStateOf(false) }
+    var autoDownloadProgress by remember { mutableFloatStateOf(0f) }
+    var autoDownloadedBytesStr by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (appState.isAutoCheckUpdatesEnabled) {
+            val release = UpdateManager.fetchLatestRelease()
+            if (release != null && UpdateManager.isUpdateAvailable("1.0.0", release.versionName)) {
+                autoUpdateInfo = release
+                showAutoUpdateDialog = true
+            }
+        }
     }
 
     val initialDestination = remember {
@@ -209,6 +248,92 @@ fun KirmadaApp(
                 }
             }
         }
+    }
+
+    // Startup Auto-Update Dialog
+    if (showAutoUpdateDialog && autoUpdateInfo != null) {
+        val release = autoUpdateInfo!!
+        AlertDialog(
+            onDismissRequest = {
+                if (!isDownloadingAutoApk) showAutoUpdateDialog = false
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(text = "New Update Available (${release.tagName})", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = release.releaseTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = release.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                    if (isDownloadingAutoApk) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        LinearProgressIndicator(
+                            progress = { autoDownloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Downloading update... ${(autoDownloadProgress * 100).toInt()}% ($autoDownloadedBytesStr)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isDownloadingAutoApk,
+                    onClick = {
+                        isDownloadingAutoApk = true
+                        coroutineScope.launch {
+                            val apkFile = UpdateManager.downloadApk(context, release.downloadUrl) { progress, downloadedBytes, totalBytes ->
+                                autoDownloadProgress = progress
+                                val downMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
+                                val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))
+                                autoDownloadedBytesStr = "$downMb MB / $totalMb MB"
+                            }
+                            isDownloadingAutoApk = false
+                            if (apkFile != null) {
+                                showAutoUpdateDialog = false
+                                UpdateManager.installApk(context, apkFile)
+                            } else {
+                                Toast.makeText(context, "Failed to download update APK", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (isDownloadingAutoApk) "Downloading..." else "Update Now")
+                }
+            },
+            dismissButton = {
+                if (!isDownloadingAutoApk) {
+                    TextButton(onClick = { showAutoUpdateDialog = false }) {
+                        Text("Later")
+                    }
+                }
+            }
+        )
     }
 }
 
