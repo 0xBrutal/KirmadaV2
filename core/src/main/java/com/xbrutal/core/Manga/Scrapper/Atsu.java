@@ -9,10 +9,10 @@ import com.xbrutal.core.Manga.Listener.PageListener;
 import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.MangaChapter;
+import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
 import com.xbrutal.core.Manga.Sources;
-import com.xbrutal.core.Manga.Utils.AtsuGenreFetcher;
 import com.xbrutal.core.Manga.Utils.Validator;
 import com.xbrutal.core.Utils.NetworkHelper;
 
@@ -20,6 +20,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 
 public class Atsu implements BaseScrapper{
 
-    private static final ExecutorService threads = Executors.newFixedThreadPool(3);
+    private static final ExecutorService threads = Executors.newFixedThreadPool(5);
     private static final String baseUrl = "https://atsu.moe";
     private static final String cdnUrl = "https://cdn.atsu.moe";
 
@@ -77,7 +78,7 @@ public class Atsu implements BaseScrapper{
     }
 
     @Override
-    public void onHomePage(List<String> genres, boolean isNSFW, ResultListener listener) {
+    public void onHomePage(List<MangaGenre> genres, boolean isNSFW, ResultListener listener) {
         threads.execute(() -> {
             try{
                 List<Manga> mangas = new ArrayList<>();
@@ -123,7 +124,7 @@ public class Atsu implements BaseScrapper{
 
                 String url = baseUrl
                         + "/collections/manga/documents/search"
-                        + "?q=" + URLEncoder.encode(text)
+                        + "?q=" + URLEncoder.encode(text, StandardCharsets.UTF_8)
                         + "&query_by=title,englishTitle,otherNames,authors,acronyms"
                         + "&include_fields=id,title,poster,type,isAdult,mbRating"
                         + "&filter_by=isAdult:=" + isNSFW
@@ -202,10 +203,12 @@ public class Atsu implements BaseScrapper{
                 manga.setScanlators(scans);
 
                 JsonArray genreArray = page.get("genres").getAsJsonArray();
-                List<String> genre = new ArrayList<>();
+                List<MangaGenre> genre = new ArrayList<>();
                 for(int i = 0; i < genreArray.size(); i++){
                     JsonObject gen = genreArray.get(i).getAsJsonObject();
-                    genre.add(gen.get("name").getAsString());
+                    String id = gen.get("id").getAsString();
+                    String name = gen.get("name").getAsString();
+                    genre.add(new MangaGenre(id, name, name));
                 }
                 manga.setGenres(genre);
 
@@ -258,7 +261,6 @@ public class Atsu implements BaseScrapper{
                 }
 
                 listener.onPages(pages);
-
             } catch (Exception e) {
                 listener.onError(e.getMessage());
             }
@@ -276,10 +278,11 @@ public class Atsu implements BaseScrapper{
 
                 for (int i = 0; i < items.size(); i++){
                     JsonObject item = items.get(i).getAsJsonObject();
+                    String number = item.get("number").getAsString();
                     String provider = item.get("scanlationMangaId").getAsString();
                     String title = item.get("title").getAsString();
                     String chId = item.get("id").getAsString(); //we are taking id for easy use in getPages
-                    chapters.add(new MangaChapter(provider, title, chId));
+                    chapters.add(new MangaChapter(number, provider, title, chId));
                 }
 
                 manga.setChapters(chapters);
@@ -289,11 +292,11 @@ public class Atsu implements BaseScrapper{
         });
     }
 
-    public String genreUrlBuilder(List<String> genres, boolean isNSFW){
+    public String genreUrlBuilder(List<MangaGenre> genres, boolean isNSFW){
         String url = baseUrl + "/collections/manga/documents/search";
 
         String genreFilter = genres.stream()
-                .map(AtsuGenreFetcher::getId)
+                .map(MangaGenre::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .map(id -> "genreIds:=`" + id + "`")

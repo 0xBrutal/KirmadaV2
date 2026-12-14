@@ -4,10 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.ResultListener
 import com.xbrutal.core.Manga.Manga
-import com.xbrutal.core.Manga.Scrapper.Atsu
+import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.kirmada.data.db.toManga
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.utils.ScrapperFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,14 +32,14 @@ class BrowseViewModel : ViewModel() {
     private var cachedNsfw: Boolean? = null
     private var cachedSource: Sources? = null
     private var cachedQuery: String? = null
-    private var cachedGenres: Set<String>? = null
+    private var cachedGenres: Set<MangaGenre>? = null
 
     fun updateSearchQuery(
         query: String,
         activeFilter: String,
         isNsfwEnabled: Boolean,
         source: Sources,
-        selectedGenres: Set<String> = emptySet(),
+        selectedGenres: Set<MangaGenre> = emptySet(),
         repository: MangaRepository? = null
     ) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
@@ -50,7 +51,7 @@ class BrowseViewModel : ViewModel() {
         isNsfwEnabled: Boolean,
         source: Sources,
         query: String = _uiState.value.searchQuery,
-        selectedGenres: Set<String> = emptySet(),
+        selectedGenres: Set<MangaGenre> = emptySet(),
         forceRefresh: Boolean = false,
         repository: MangaRepository? = null
     ) {
@@ -104,41 +105,39 @@ class BrowseViewModel : ViewModel() {
         cachedQuery = query
         cachedGenres = selectedGenres
 
-        if (source == Sources.ATSU) {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            val atsu = Atsu()
-            val listener = object : ResultListener {
-                override fun onMangas(mangas: MutableList<Manga>?) {
-                    if (!mangas.isNullOrEmpty()) {
-                        _uiState.value = _uiState.value.copy(
-                            mangas = mangas,
-                            isLoading = false,
-                            errorMessage = null
-                        )
-                    } else {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            errorMessage = "No items returned from source"
-                        )
-                    }
-                }
-
-                override fun onError(errorMsg: String?, src: Sources?) {
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        val scrapper = ScrapperFactory.getScrapper(source)
+        val listener = object : ResultListener {
+            override fun onMangas(mangas: MutableList<Manga>?) {
+                if (!mangas.isNullOrEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        mangas = mangas,
+                        isLoading = false,
+                        errorMessage = null
+                    )
+                } else {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = errorMsg ?: "Failed to connect to ${src?.name ?: "source"}"
+                        errorMessage = "No items returned from ${source.name}"
                     )
                 }
             }
 
-            if (query.isNotBlank()) {
-                atsu.onSearchResult(query.trim(), isNsfwEnabled, listener)
-            } else if (selectedGenres.isNotEmpty()) {
-                atsu.onHomePage(selectedGenres.toList(), isNsfwEnabled, listener)
-            } else {
-                val isUpdates = activeFilter == "Hot Updates"
-                atsu.onHomePage(isUpdates, isNsfwEnabled, listener)
+            override fun onError(errorMsg: String?, src: Sources?) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = errorMsg ?: "Failed to connect to ${src?.name ?: source.name}"
+                )
             }
+        }
+
+        if (query.isNotBlank()) {
+            scrapper.onSearchResult(query.trim(), isNsfwEnabled, listener)
+        } else if (selectedGenres.isNotEmpty()) {
+            scrapper.onHomePage(selectedGenres.toList(), isNsfwEnabled, listener)
+        } else {
+            val isUpdates = activeFilter == "Hot Updates"
+            scrapper.onHomePage(isUpdates, isNsfwEnabled, listener)
         }
     }
 

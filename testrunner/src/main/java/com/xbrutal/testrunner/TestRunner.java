@@ -4,34 +4,33 @@ import com.xbrutal.core.Manga.Listener.DetailsListener;
 import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.Scrapper.Atsu;
+import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
 import com.xbrutal.core.Manga.Sources;
 
 import java.util.List;
 
 public class TestRunner {
-    static void main(String[] args) {
-        Atsu atsu = new Atsu();
-        System.out.println("Calling Atsu.onHomePage for debugging...");
+    static void main() {
+        BaseScrapper src = new Atsu();
+        System.out.println("Attaching debugger.... ");
 
-        DetailsListener l = new DetailsListener() {
-            @Override
-            public void onError(String errorMessage) {
-                System.err.println("Error: " + errorMessage);
-            }
-        };
+        DetailsListener l = errorMessage -> System.err.println("Error: " + errorMessage);
+        //src.onMangaDetails(new Manga("852", "Test", "https://mangadot.net/manga/852", "https://mangadot.net/manga/72808", Sources.MANGADOT), l);
 
-        atsu.onHomePage(false, false, new ResultListener() {
+        ResultListener l1 = new ResultListener() {
             @Override
             public void onMangas(List<Manga> mangas) {
                 System.out.println("Success! Fetched " + mangas.size() + " mangas:");
-                atsu.onMangaDetails(mangas.get(0), l);
+                src.onMangaDetails(mangas.getFirst(), l);
             }
 
             @Override
             public void onError(String errorMessage, Sources src) {
                 System.err.println("Error from source " + src + ": " + errorMessage);
             }
-        });
+        };
+
+        src.onHomePage(false, false, l1);
 
         // Wait for async execution thread
         try {

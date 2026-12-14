@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.PageListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaType
-import com.xbrutal.core.Manga.Scrapper.Atsu
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.utils.ScrapperFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,8 +62,8 @@ class ReaderViewModel : ViewModel() {
             )
         }
 
-        val atsu = Atsu()
-        atsu.onPages(manga, chapterUrl, object : PageListener {
+        val scrapper = ScrapperFactory.getScrapper(manga.src)
+        scrapper.onPages(manga, chapterUrl, object : PageListener {
             override fun onPages(pages: MutableMap<Int, String>?) {
                 if (!pages.isNullOrEmpty()) {
                     _uiState.update {

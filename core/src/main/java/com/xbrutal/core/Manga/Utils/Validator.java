@@ -12,4 +12,13 @@ public class Validator {
             return MangaType.MANHWA;
         }
     }
+
+    public static MangaType parseTypeByCountry(String text){
+        return switch (text){
+            case "JP" -> MangaType.MANGA;
+            case "EN" -> MangaType.OEL;
+            case "CN" -> MangaType.MANHUA;
+            default -> MangaType.MANHWA;
+        };
+    }
 }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.utils.GenreProvider
 
 data class ShortcutItem(
     val label: String,
@@ -65,15 +67,16 @@ fun BrowseSidebar(
         ShortcutItem("Favourites", Icons.Default.Favorite, "Favourites")
     )
 
-    val genres = listOf(
-        "Action", "Adult", "Adventure", "Boys Love", "Comedy", "Drama",
-        "Fantasy", "Girls Love", "Hentai", "Historical", "Horror",
-        "Martial Arts", "Mystery", "Psychological", "Romance", "Sci-Fi",
-        "Slice of Life", "Smut", "Supernatural", "Thriller", "Tragedy"
-    )
+    val availableGenres = remember(appState.selectedSource) {
+        GenreProvider.getGenresForSource(appState.selectedSource)
+    }
 
-    var localSelectedGenres by remember(appState.selectedGenresSet) {
+    var localSelectedGenres by remember(appState.selectedGenresSet, appState.selectedSource) {
         mutableStateOf(appState.selectedGenresSet)
+    }
+
+    LaunchedEffect(appState.selectedSource) {
+        localSelectedGenres = appState.selectedGenresSet
     }
 
     ModalDrawerSheet(
@@ -251,7 +254,7 @@ fun BrowseSidebar(
 
             // Multi-Select Genre Tags Matrix
             Text(
-                text = "GENRES & TAGS (MULTI-SELECT)",
+                text = "${appState.selectedSource.name} GENRES (MULTI-SELECT)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
@@ -262,7 +265,7 @@ fun BrowseSidebar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                genres.forEach { genre ->
+                availableGenres.forEach { genre ->
                     val selected = localSelectedGenres.contains(genre)
                     FilterChip(
                         selected = selected,
@@ -273,7 +276,7 @@ fun BrowseSidebar(
                                 localSelectedGenres + genre
                             }
                         },
-                        label = { Text(text = genre, fontSize = 12.sp) }
+                        label = { Text(text = genre.name, fontSize = 12.sp) }
                     )
                 }
             }

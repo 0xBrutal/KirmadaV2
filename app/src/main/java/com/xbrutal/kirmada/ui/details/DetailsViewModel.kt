@@ -3,8 +3,9 @@ package com.xbrutal.kirmada.ui.details
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Manga
-import com.xbrutal.core.Manga.Scrapper.Atsu
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.utils.ScrapperFactory
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +31,24 @@ class DetailsViewModel : ViewModel() {
     val uiState: StateFlow<DetailsUiState> = _uiState.asStateFlow()
 
     private var loadedMangaId: String? = null
+    private var favoriteJob: Job? = null
+    private var historyJob: Job? = null
+
+    fun resetStateIfNewManga(mangaId: String) {
+        if (loadedMangaId != mangaId) {
+            loadedMangaId = mangaId
+            favoriteJob?.cancel()
+            historyJob?.cancel()
+            favoriteJob = null
+            historyJob = null
+            _uiState.value = DetailsUiState()
+        }
+    }
 
     fun observeFavoriteStatus(repository: MangaRepository, mangaId: String) {
-        viewModelScope.launch {
+        if (favoriteJob?.isActive == true && loadedMangaId == mangaId) return
+        favoriteJob?.cancel()
+        favoriteJob = viewModelScope.launch {
             repository.isFavorite(mangaId).collect { isFav ->
                 _uiState.update { it.copy(isFavorite = isFav) }
             }
@@ -40,7 +56,9 @@ class DetailsViewModel : ViewModel() {
     }
 
     fun observeHistoryStatus(repository: MangaRepository, mangaId: String) {
-        viewModelScope.launch {
+        if (historyJob?.isActive == true && loadedMangaId == mangaId) return
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             repository.getHistoryRecord(mangaId).collect { history ->
                 _uiState.update {
                     it.copy(
@@ -53,6 +71,8 @@ class DetailsViewModel : ViewModel() {
     }
 
     fun loadMangaDetails(manga: Manga, repository: MangaRepository? = null) {
+        resetStateIfNewManga(manga.id)
+
         manga.setChangeListener { _ ->
             _uiState.update {
                 it.copy(
@@ -69,15 +89,15 @@ class DetailsViewModel : ViewModel() {
             }
         }
 
-        if (loadedMangaId == manga.id && !manga.description.isNullOrEmpty()) {
+        if (!manga.description.isNullOrEmpty() && !manga.chapters.isNullOrEmpty()) {
+            _uiState.update { it.copy(isDetailsLoading = false) }
             return
         }
 
-        loadedMangaId = manga.id
         _uiState.update { it.copy(isDetailsLoading = true, detailsError = null) }
 
-        val atsu = Atsu()
-        atsu.onMangaDetails(manga) { errorMessage ->
+        val scrapper = ScrapperFactory.getScrapper(manga.src)
+        scrapper.onMangaDetails(manga) { errorMessage ->
             _uiState.update {
                 it.copy(
                     isDetailsLoading = false,

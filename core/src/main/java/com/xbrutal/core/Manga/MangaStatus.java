@@ -5,5 +5,6 @@ public enum MangaStatus {
     COMPLETED,
     HIATUS,
     CANCELLED,
-    OFFLINE
+    OFFLINE,
+    UNKNOWN
 }

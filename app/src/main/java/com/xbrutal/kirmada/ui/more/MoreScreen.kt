@@ -1,5 +1,6 @@
 package com.xbrutal.kirmada.ui.more
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -7,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +21,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -54,6 +61,9 @@ import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.db.HistoryEntity
 import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.data.preferences.AppThemeMode
+import com.xbrutal.kirmada.data.preferences.ReaderOrientation
+import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.reader.ReaderMode
@@ -61,6 +71,28 @@ import com.xbrutal.kirmada.ui.state.AppState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private fun getFormattedCacheSize(context: Context): String {
+    val dir = context.cacheDir.resolve("image_cache")
+    if (!dir.exists()) return "0 B"
+    var size = 0L
+    dir.walkTopDown().forEach { file ->
+        if (file.isFile) size += file.length()
+    }
+    return when {
+        size >= 1024 * 1024 * 1024 -> "%.1f GB".format(size / (1024f * 1024f * 1024f))
+        size >= 1024 * 1024 -> "%.1f MB".format(size / (1024f * 1024f))
+        size >= 1024 -> "%.1f KB".format(size / 1024f)
+        else -> "$size B"
+    }
+}
+
+private fun clearDiskImageCache(context: Context) {
+    val dir = context.cacheDir.resolve("image_cache")
+    if (dir.exists()) {
+        dir.deleteRecursively()
+    }
+}
 
 @Composable
 fun MoreScreen(
@@ -74,9 +106,14 @@ fun MoreScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var showDnsDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showStartupTabDialog by remember { mutableStateOf(false) }
+    var showOrientationDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var showClearCacheDialog by remember { mutableStateOf(false) }
     var showReaderModeDialog by remember { mutableStateOf(false) }
     var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
+    var cacheSizeStr by remember { mutableStateOf(getFormattedCacheSize(context)) }
 
     val exportHistoryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -154,6 +191,14 @@ fun MoreScreen(
                 )
 
                 SettingToggleItem(
+                    title = "Privacy Mode (Secure Screen)",
+                    subtitle = "Block screenshots, screen recording, and recents preview",
+                    icon = Icons.Default.Lock,
+                    checked = appState.isPrivacyModeEnabled,
+                    onCheckedChange = { appState.togglePrivacyMode() }
+                )
+
+                SettingToggleItem(
                     title = "18+ / NSFW Content Filter",
                     subtitle = "Filter mature content across Home & Browse",
                     icon = Icons.Default.Shield,
@@ -186,10 +231,25 @@ fun MoreScreen(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
+                val themeSummary = buildString {
+                    append(appState.themeMode.name.lowercase().replaceFirstChar { it.uppercase() })
+                    if (appState.isDynamicColorEnabled) append(" • Dynamic Color")
+                    if (appState.isOledPureBlackEnabled) append(" • OLED Pure Black")
+                }
+
                 SettingSimpleItem(
-                    title = "App Theme",
-                    subtitle = "Strictly Material 3 (System Dynamic Color)",
-                    icon = Icons.Default.Palette
+                    title = "App Theme Engine",
+                    subtitle = themeSummary,
+                    icon = Icons.Default.Palette,
+                    onClick = { showThemeDialog = true }
+                )
+
+                val startupTabSummary = "Default launch tab: ${appState.startupTab.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                SettingSimpleItem(
+                    title = "Default Startup Screen",
+                    subtitle = startupTabSummary,
+                    icon = Icons.Default.Home,
+                    onClick = { showStartupTabDialog = true }
                 )
 
                 val readerModeSubtitle = when (currentReaderMode) {
@@ -205,6 +265,22 @@ fun MoreScreen(
                     onClick = { showReaderModeDialog = true }
                 )
 
+                val orientationSummary = "Lock orientation: ${appState.readerOrientation.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                SettingSimpleItem(
+                    title = "Reader Screen Orientation",
+                    subtitle = orientationSummary,
+                    icon = Icons.Default.ScreenRotation,
+                    onClick = { showOrientationDialog = true }
+                )
+
+                SettingToggleItem(
+                    title = "Keep Screen On",
+                    subtitle = "Prevent screen timeout while reading manga or webtoons",
+                    icon = Icons.Default.DisplaySettings,
+                    checked = appState.isKeepScreenOnEnabled,
+                    onCheckedChange = { appState.toggleKeepScreenOn() }
+                )
+
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
 
@@ -215,6 +291,13 @@ fun MoreScreen(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                SettingSimpleItem(
+                    title = "Clear Image Cache",
+                    subtitle = "$cacheSizeStr cached image files • Tap to clean disk space",
+                    icon = Icons.Default.Delete,
+                    onClick = { showClearCacheDialog = true }
                 )
 
                 SettingSimpleItem(
@@ -232,8 +315,8 @@ fun MoreScreen(
                 )
 
                 SettingSimpleItem(
-                    title = "Clear Cache & History",
-                    subtitle = "Free memory and delete cached reading history",
+                    title = "Clear Database History",
+                    subtitle = "Delete saved reading progress from local database",
                     icon = Icons.Default.CleaningServices,
                     onClick = { showClearHistoryDialog = true }
                 )
@@ -245,6 +328,239 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    // App Theme Dialog
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text("App Theme Settings", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "THEME MODE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    AppThemeMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            AppThemeMode.SYSTEM -> "System Default"
+                            AppThemeMode.DARK -> "Force Dark Theme"
+                            AppThemeMode.LIGHT -> "Force Light Theme"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .selectable(
+                                    selected = appState.themeMode == mode,
+                                    onClick = { appState.updateThemeMode(mode) },
+                                    role = Role.RadioButton
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = appState.themeMode == mode, onClick = null)
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = 10.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { appState.toggleDynamicColor() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Dynamic Color (Material You)", fontWeight = FontWeight.SemiBold)
+                            Text("Use Monet wallpapers palette on Android 12+", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = appState.isDynamicColorEnabled, onCheckedChange = { appState.toggleDynamicColor() })
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { appState.toggleOledPureBlack() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("OLED Pure Black Mode", fontWeight = FontWeight.SemiBold)
+                            Text("Use true black (#000000) for AMOLED screens in dark mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = appState.isOledPureBlackEnabled, onCheckedChange = { appState.toggleOledPureBlack() })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text("Done")
+                }
+            }
+        )
+    }
+
+    // Startup Tab Dialog
+    if (showStartupTabDialog) {
+        AlertDialog(
+            onDismissRequest = { showStartupTabDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Home,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Default Startup Screen", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                    StartupTab.entries.forEach { tab ->
+                        val label = when (tab) {
+                            StartupTab.HOME -> "Home Tab"
+                            StartupTab.BROWSE -> "Browse Tab"
+                            StartupTab.DOWNLOADS -> "Downloads Tab"
+                        }
+                        val isSelected = appState.startupTab == tab
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = {
+                                        appState.updateStartupTab(tab)
+                                        showStartupTabDialog = false
+                                    },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = isSelected, onClick = null)
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showStartupTabDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    // Reader Orientation Dialog
+    if (showOrientationDialog) {
+        AlertDialog(
+            onDismissRequest = { showOrientationDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.ScreenRotation,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Reader Screen Orientation", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                    ReaderOrientation.entries.forEach { orientation ->
+                        val label = when (orientation) {
+                            ReaderOrientation.SYSTEM -> "System Sensor (Auto-rotate)"
+                            ReaderOrientation.PORTRAIT -> "Force Portrait"
+                            ReaderOrientation.LANDSCAPE -> "Force Landscape"
+                        }
+                        val isSelected = appState.readerOrientation == orientation
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = {
+                                        appState.updateReaderOrientation(orientation)
+                                        showOrientationDialog = false
+                                    },
+                                    role = Role.RadioButton
+                                )
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = isSelected, onClick = null)
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOrientationDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    // Clear Cache Dialog
+    if (showClearCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCacheDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Clear Image Disk Cache?", fontWeight = FontWeight.Bold) },
+            text = { Text("This will delete $cacheSizeStr of cached image files from disk. Your reading progress and history will not be affected.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            clearDiskImageCache(context)
+                            val newSize = getFormattedCacheSize(context)
+                            withContext(Dispatchers.Main) {
+                                cacheSizeStr = newSize
+                                Toast.makeText(context, "Image cache cleared!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        showClearCacheDialog = false
+                    }
+                ) {
+                    Text("Clear Cache", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     // Clear History Dialog
@@ -524,3 +840,4 @@ fun SettingSimpleItem(
         }
     }
 }
+

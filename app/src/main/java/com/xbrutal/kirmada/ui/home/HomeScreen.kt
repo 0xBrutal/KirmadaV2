@@ -1,9 +1,6 @@
 package com.xbrutal.kirmada.ui.home
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,13 +50,13 @@ import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.state.AppState
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
+    modifier: Modifier = Modifier,
     appState: AppState,
     onOpenSidebar: () -> Unit,
     onMangaSelect: (Manga) -> Unit,
-    modifier: Modifier = Modifier,
+    onContinueReading: ((Manga, String, String) -> Unit)? = null,
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -135,6 +132,17 @@ fun HomeScreen(
                     currentChapter = mostRecentRecord.currentChapter,
                     lastReadTime = mostRecentRecord.lastReadTime,
                     onClick = { onMangaSelect(mostRecentRecord.manga) },
+                    onContinueClick = {
+                        if (onContinueReading != null) {
+                            onContinueReading(
+                                mostRecentRecord.manga,
+                                mostRecentRecord.currentChapter,
+                                mostRecentRecord.lastReadChapterUrl
+                            )
+                        } else {
+                            onMangaSelect(mostRecentRecord.manga)
+                        }
+                    },
                     onLongClick = { recordToDelete = mostRecentRecord }
                 )
             }
@@ -199,7 +207,7 @@ fun HomeScreen(
         }
 
         // Date Grouped Grid Cards
-        groupedByDate.forEach { (dateCategory, records) ->
+        groupedByDate.forEach { [dateCategory, records] ->
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     text = dateCategory,
