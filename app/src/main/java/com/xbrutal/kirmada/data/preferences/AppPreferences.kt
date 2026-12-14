@@ -49,6 +49,7 @@ class AppPreferences(context: Context) {
         private const val KEY_READER_ORIENTATION = "key_reader_orientation"
         private const val KEY_STARTUP_TAB = "key_startup_tab"
         private const val KEY_KEEP_SCREEN_ON = "key_keep_screen_on"
+        private const val KEY_AUTO_CHECK_UPDATES = "key_auto_check_updates"
     }
 
     var isIncognito: Boolean
@@ -162,5 +163,9 @@ class AppPreferences(context: Context) {
     var isKeepScreenOnEnabled: Boolean
         get() = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
         set(value) = prefs.edit { putBoolean(KEY_KEEP_SCREEN_ON, value) }
+
+    var isAutoCheckUpdatesEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_CHECK_UPDATES, value) }
 }
 
