@@ -39,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -315,7 +316,17 @@ fun MangaDetailsScreen(
 
                             // Start / Resume Reading Button
                             val hasHistory = !uiState.lastReadChapterTitle.isNullOrBlank() && !uiState.lastReadChapterUrl.isNullOrBlank()
-                            val buttonText = if (hasHistory) "Resume Reading" else "Start Reading"
+                            val isChaptersLoading = uiState.isDetailsLoading && chaptersList.isEmpty()
+                            val hasChapters = filteredChapters.isNotEmpty()
+
+                            val isButtonEnabled = hasHistory || (!isChaptersLoading && hasChapters)
+
+                            val buttonText = when {
+                                isChaptersLoading -> "Loading Chapters..."
+                                hasHistory -> "Resume Reading"
+                                hasChapters -> "Start Reading"
+                                else -> "No Chapters Available"
+                            }
 
                             Button(
                                 onClick = {
@@ -328,22 +339,30 @@ fun MangaDetailsScreen(
                                             filteredChapters.lastOrNull()
                                         }
 
-                                        onChapterClick(
-                                            firstCh?.title ?: "Ch. 1",
-                                            firstCh?.url ?: ""
-                                        )
+                                        if (firstCh != null && firstCh.url.isNotBlank()) {
+                                            onChapterClick(firstCh.title, firstCh.url)
+                                        }
                                     }
                                 },
+                                enabled = isButtonEnabled,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(44.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                if (isChaptersLoading) {
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = buttonText,

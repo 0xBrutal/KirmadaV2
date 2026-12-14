@@ -166,6 +166,10 @@ class AppState(private val preferences: AppPreferences? = null) {
         val newValue = !isNsfwEnabled
         isNsfwEnabled = newValue
         preferences?.isNsfwEnabled = newValue
+
+        if (!newValue && selectedSource == Sources.MANHWA18) {
+            updateSelectedSource(Sources.ATSU)
+        }
     }
 }
 
