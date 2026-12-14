@@ -11,6 +11,9 @@ import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.data.preferences.AppThemeMode
+import com.xbrutal.kirmada.data.preferences.ReaderOrientation
+import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.utils.GenreProvider
 
 enum class ContentMode(val label: String) {
@@ -32,6 +35,27 @@ class AppState(private val preferences: AppPreferences? = null) {
         private set
 
     var dnsOption by mutableStateOf(preferences?.dnsOption ?: DNSOptions.SYSTEM)
+        private set
+
+    var isPrivacyModeEnabled by mutableStateOf(preferences?.isPrivacyModeEnabled ?: false)
+        private set
+
+    var themeMode by mutableStateOf(preferences?.themeMode ?: AppThemeMode.SYSTEM)
+        private set
+
+    var isDynamicColorEnabled by mutableStateOf(preferences?.isDynamicColorEnabled ?: true)
+        private set
+
+    var isOledPureBlackEnabled by mutableStateOf(preferences?.isOledPureBlackEnabled ?: false)
+        private set
+
+    var readerOrientation by mutableStateOf(preferences?.readerOrientation ?: ReaderOrientation.SYSTEM)
+        private set
+
+    var startupTab by mutableStateOf(preferences?.startupTab ?: StartupTab.HOME)
+        private set
+
+    var isKeepScreenOnEnabled by mutableStateOf(preferences?.isKeepScreenOnEnabled ?: true)
         private set
 
     var activeFilter by mutableStateOf("Trending")
@@ -59,6 +83,45 @@ class AppState(private val preferences: AppPreferences? = null) {
     fun updateDnsOption(dns: DNSOptions) {
         dnsOption = dns
         preferences?.dnsOption = dns
+    }
+
+    fun togglePrivacyMode() {
+        val newValue = !isPrivacyModeEnabled
+        isPrivacyModeEnabled = newValue
+        preferences?.isPrivacyModeEnabled = newValue
+    }
+
+    fun updateThemeMode(mode: AppThemeMode) {
+        themeMode = mode
+        preferences?.themeMode = mode
+    }
+
+    fun toggleDynamicColor() {
+        val newValue = !isDynamicColorEnabled
+        isDynamicColorEnabled = newValue
+        preferences?.isDynamicColorEnabled = newValue
+    }
+
+    fun toggleOledPureBlack() {
+        val newValue = !isOledPureBlackEnabled
+        isOledPureBlackEnabled = newValue
+        preferences?.isOledPureBlackEnabled = newValue
+    }
+
+    fun updateReaderOrientation(orientation: ReaderOrientation) {
+        readerOrientation = orientation
+        preferences?.readerOrientation = orientation
+    }
+
+    fun updateStartupTab(tab: StartupTab) {
+        startupTab = tab
+        preferences?.startupTab = tab
+    }
+
+    fun toggleKeepScreenOn() {
+        val newValue = !isKeepScreenOnEnabled
+        isKeepScreenOnEnabled = newValue
+        preferences?.isKeepScreenOnEnabled = newValue
     }
 
     fun updateActiveFilter(filter: String) {
@@ -104,3 +167,4 @@ fun rememberAppState(
     val preferences = remember(context) { AppPreferences(context) }
     return remember(preferences) { AppState(preferences) }
 }
+

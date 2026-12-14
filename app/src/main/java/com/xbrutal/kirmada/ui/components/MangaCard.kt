@@ -1,6 +1,5 @@
 package com.xbrutal.kirmada.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -102,17 +101,16 @@ fun MangaCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HeroMangaCard(
+    modifier: Modifier = Modifier,
     manga: Manga,
     progress: Float,
     currentChapter: String,
     lastReadTime: String,
     onClick: () -> Unit,
     onContinueClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onLongClick: (() -> Unit)? = null
 ) {
     val cardModifier = if (onLongClick != null) {
         modifier
@@ -277,15 +275,14 @@ private fun HeroMangaCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridMangaCard(
+    modifier: Modifier = Modifier,
     manga: Manga,
     progress: Float,
     currentChapter: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onLongClick: (() -> Unit)? = null
 ) {
     val cardModifier = if (onLongClick != null) {
         modifier
@@ -447,15 +444,14 @@ private fun GridMangaCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactMangaCard(
+    modifier: Modifier = Modifier,
     manga: Manga,
     downloadedChapterCount: Int,
     downloadedSizeMB: Float,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onLongClick: (() -> Unit)? = null
 ) {
     val cardModifier = if (onLongClick != null) {
         modifier

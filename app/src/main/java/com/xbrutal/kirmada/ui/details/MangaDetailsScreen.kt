@@ -106,11 +106,11 @@ fun SkeletonBox(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MangaDetailsScreen(
+    modifier: Modifier = Modifier,
     manga: Manga,
     onBackClick: () -> Unit,
     onChapterClick: (title: String, url: String) -> Unit,
     onGenreClick: ((String) -> Unit)? = null,
-    modifier: Modifier = Modifier,
     viewModel: DetailsViewModel = viewModel()
 ) {
     androidx.activity.compose.BackHandler {
@@ -161,7 +161,7 @@ fun MangaDetailsScreen(
             uiState.chapterSearchQuery.isEmpty() || ch.title.contains(uiState.chapterSearchQuery, ignoreCase = true) || ch.translator.contains(uiState.chapterSearchQuery, ignoreCase = true)
         }
         val deduplicated = if (uiState.isSingleScanMode) {
-            filtered.groupBy { it.number ?: it.title }.map { (_, chList) -> chList.first() }
+            filtered.groupBy { it.number ?: it.title }.map { [_, chList] -> chList.first() }
         } else {
             filtered
         }
@@ -732,7 +732,7 @@ fun MangaDetailsScreen(
                         val selectedBatch = chaptersList
                             .filter { ch -> ch.number != null && ch.number in startNum..endNum }
                             .groupBy { it.number }
-                            .mapValues { (_, chList) -> chList.first() }
+                            .mapValues { [_, chList] -> chList.first() }
 
                         viewModel.setBatchDialogVisible(false)
                         coroutineScope.launch {

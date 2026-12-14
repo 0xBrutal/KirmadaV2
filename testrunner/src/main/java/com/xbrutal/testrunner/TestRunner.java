@@ -5,7 +5,6 @@ import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.Scrapper.Atsu;
 import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
-import com.xbrutal.core.Manga.Scrapper.MangaDot;
 import com.xbrutal.core.Manga.Sources;
 
 import java.util.List;
@@ -22,7 +21,7 @@ public class TestRunner {
             @Override
             public void onMangas(List<Manga> mangas) {
                 System.out.println("Success! Fetched " + mangas.size() + " mangas:");
-                src.onMangaDetails(mangas.get(0), l);
+                src.onMangaDetails(mangas.getFirst(), l);
             }
 
             @Override

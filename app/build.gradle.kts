@@ -6,13 +6,12 @@
 
 android {
     namespace = "com.xbrutal.kirmada"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.xbrutal.kirmada"
-        minSdk = 31
+        minSdk = 34
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"

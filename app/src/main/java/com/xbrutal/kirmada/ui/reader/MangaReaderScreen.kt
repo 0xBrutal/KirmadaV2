@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -82,6 +83,7 @@ import coil.size.Size
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.preferences.AppPreferences
+import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ChapterUtils
@@ -110,6 +112,30 @@ fun MangaReaderScreen(
     val view = LocalView.current
     val appPreferences = remember(context) { AppPreferences(context) }
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+
+    // Keep Screen On (Wake Lock) preference
+    DisposableEffect(appPreferences.isKeepScreenOnEnabled) {
+        view.keepScreenOn = appPreferences.isKeepScreenOnEnabled
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
+
+    // Reader Screen Orientation Lock preference
+    DisposableEffect(appPreferences.readerOrientation) {
+        val activity = context as? Activity
+        val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (activity != null) {
+            activity.requestedOrientation = when (appPreferences.readerOrientation) {
+                ReaderOrientation.SYSTEM -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                ReaderOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                ReaderOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        }
+        onDispose {
+            activity?.requestedOrientation = originalOrientation
+        }
+    }
 
     DisposableEffect(uiState.showControls) {
         val window = (view.context as? Activity)?.window

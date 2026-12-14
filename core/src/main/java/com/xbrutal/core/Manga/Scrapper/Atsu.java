@@ -20,6 +20,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -123,7 +124,7 @@ public class Atsu implements BaseScrapper{
 
                 String url = baseUrl
                         + "/collections/manga/documents/search"
-                        + "?q=" + URLEncoder.encode(text)
+                        + "?q=" + URLEncoder.encode(text, StandardCharsets.UTF_8)
                         + "&query_by=title,englishTitle,otherNames,authors,acronyms"
                         + "&include_fields=id,title,poster,type,isAdult,mbRating"
                         + "&filter_by=isAdult:=" + isNSFW

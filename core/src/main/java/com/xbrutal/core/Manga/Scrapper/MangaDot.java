@@ -19,8 +19,8 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
-import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -141,7 +141,7 @@ public class MangaDot implements BaseScrapper{
 
                 String url = baseUrl
                         + "/api/search?search="
-                        + URLEncoder.encode(text)
+                        + URLEncoder.encode(text, StandardCharsets.UTF_8)
                         + "&limit=40";
 
                 String json = NetworkHelper.getResponseJson(url);
@@ -177,7 +177,6 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                e.printStackTrace();
                 listener.onError(e.getMessage(), Sources.MANGADOT);
             }
         });
@@ -189,9 +188,8 @@ public class MangaDot implements BaseScrapper{
             try{
                 Document doc = NetworkHelper.getDocument(manga.getUrl());
 
-                Element descElement = doc.selectFirst("div.max-w-3xl").selectFirst("p");
-                assert descElement != null;
-                String desc = descElement.text();
+                Element descElement = Objects.requireNonNull(doc.selectFirst("div.max-w-3xl")).selectFirst("p");
+                String desc = descElement == null ? "" : descElement.text();
 
                 Element statusElement = doc.selectFirst("span.inline-flex.items-center.gap-1\\.5");
                 String status = statusElement == null ? "UNKNOWN" : statusElement.text();
@@ -285,14 +283,10 @@ public class MangaDot implements BaseScrapper{
                 .distinct()
                 .collect(Collectors.joining(","));
 
-        try {
-            return url
-                    + "?genres=" + URLEncoder.encode(genreFilter, "UTF-8")
-                    + "&sortBy=latest"
-                    + "&sortOrder=desc"
-                    + "&limit=40";
-        } catch (UnsupportedEncodingException e) {
-            throw new RuntimeException(e);
-        }
+        return url
+                + "?genres=" + URLEncoder.encode(genreFilter, StandardCharsets.UTF_8)
+                + "&sortBy=latest"
+                + "&sortOrder=desc"
+                + "&limit=40";
     }
 }
