@@ -181,7 +181,7 @@ public class Manhwa18 implements BaseScrapper{
                     String slug = item.get("slug").getAsString();
                     String name = item.get("name").getAsString();
 
-                    MangaChapter ch = new MangaChapter(name, "Manhwa 18", name, manga.getUrl() + "/" + slug);
+                    MangaChapter ch = new MangaChapter(slug, Sources.MANHWA18.toString(), name, manga.getUrl() + "/" + slug);
                     chapters.add(ch);
                 }
 

@@ -166,7 +166,7 @@ fun BrowseScreen(
                     if (appState.isNsfwEnabled) {
                         Sources.entries.toTypedArray()
                     } else {
-                        Sources.entries.filter { it != Sources.MANHWA18 }.toTypedArray()
+                        Sources.entries.filter { it != Sources.MANHWA18 && it != Sources.HENTAI20 }.toTypedArray()
                     }
                 }
                 PrimaryScrollableTabRow(

@@ -171,7 +171,7 @@ fun BrowseSidebar(
                 if (appState.isNsfwEnabled) {
                     Sources.entries
                 } else {
-                    Sources.entries.filter { it != Sources.MANHWA18 }
+                    Sources.entries.filter { it != Sources.MANHWA18 && it != Sources.HENTAI20 }
                 }
             }
 
