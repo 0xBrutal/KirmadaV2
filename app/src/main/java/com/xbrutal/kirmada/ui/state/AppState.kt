@@ -167,7 +167,7 @@ class AppState(private val preferences: AppPreferences? = null) {
         isNsfwEnabled = newValue
         preferences?.isNsfwEnabled = newValue
 
-        if (!newValue && selectedSource == Sources.MANHWA18) {
+        if (!newValue && (selectedSource == Sources.MANHWA18 || selectedSource == Sources.HENTAI20)) {
             updateSelectedSource(Sources.ATSU)
         }
     }

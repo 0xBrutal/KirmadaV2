@@ -154,7 +154,7 @@ object GenreProvider {
                 MangaDotGenreHelper.NECROMANCER,
                 MangaDotGenreHelper.OTOME
             )
-            Sources.MANHWA18 -> emptyList()
+            Sources.MANHWA18, Sources.HENTAI20 -> emptyList()
         }
     }
 }

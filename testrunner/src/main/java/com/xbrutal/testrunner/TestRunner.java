@@ -32,7 +32,9 @@ public class TestRunner {
             }
         };
 
-        src.onSearchResult("Secret Class", true, l1);
+        //src.onSearchResult("Secret Class", true, l1);
+
+        //src.onPages(null, "https://hentai20.io/secret-class-chapter-232/", null);
 
         // Wait for async execution thread
         try {
