@@ -5,6 +5,7 @@ import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.Scrapper.Atsu;
 import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
+import com.xbrutal.core.Manga.Scrapper.Hentai20;
 import com.xbrutal.core.Manga.Scrapper.Manhwa18;
 import com.xbrutal.core.Manga.Sources;
 
@@ -12,7 +13,7 @@ import java.util.List;
 
 public class TestRunner {
     static void main() {
-        BaseScrapper src = new Manhwa18();
+        BaseScrapper src = new Hentai20();
         System.out.println("Attaching debugger.... ");
 
         DetailsListener l = errorMessage -> System.err.println("Error: " + errorMessage);
@@ -31,7 +32,7 @@ public class TestRunner {
             }
         };
 
-        src.onHomePage(true, true, l1);
+        src.onSearchResult("Secret Class", true, l1);
 
         // Wait for async execution thread
         try {

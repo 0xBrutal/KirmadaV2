@@ -2,17 +2,18 @@ package com.xbrutal.kirmada.utils
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.google.gson.JsonParser
-import com.xbrutal.core.Utils.Client
-import com.xbrutal.core.Utils.DNSOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 
 data class UpdateInfo(
     val tagName: String,
@@ -23,42 +24,72 @@ data class UpdateInfo(
     val fileSize: Long
 )
 
+sealed class UpdateCheckResult {
+    data class UpdateAvailable(val updateInfo: UpdateInfo) : UpdateCheckResult()
+    data class UpToDate(val currentVersion: String) : UpdateCheckResult()
+    data class Error(val userMessage: String) : UpdateCheckResult()
+}
+
 object UpdateManager {
-    private const val GITHUB_REPO_SLUG = "xbrutal/KirmadaV2"
+    private const val GITHUB_REPO_SLUG = "0xBrutal/KirmadaV2"
     private const val RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_REPO_SLUG/releases/latest"
 
-    private fun getOkHttpClient() = run {
-        if (Client.client == null) {
-            Client.GenHttpClient(DNSOptions.SYSTEM)
-        }
-        Client.client
+    private val updateHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("User-Agent", "Kirmada-App")
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
     }
 
     /**
-     * Fetches the latest release from GitHub Releases API.
-     * Returns null if no release or valid APK asset is found or on network error.
+     * Dynamically reads the installed app's versionName from PackageManager.
      */
-    suspend fun fetchLatestRelease(): UpdateInfo? = withContext(Dispatchers.IO) {
+    fun getAppVersionName(context: Context): String {
+        return try {
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            packageInfo.versionName ?: "1.2.0"
+        } catch (_: Exception) {
+            "1.2.0"
+        }
+    }
+
+    /**
+     * Fetches the latest release from GitHub API and checks if an update is available for the current installed version.
+     */
+    suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
+        val currentVersion = getAppVersionName(context)
         try {
             val request = Request.Builder()
                 .url(RELEASES_API_URL)
-                .header("Accept", "application/vnd.github+json")
                 .build()
 
-            val response = getOkHttpClient().newCall(request).execute()
-            if (!response.isSuccessful) return@withContext null
+            val response = updateHttpClient.newCall(request).execute()
+            if (!response.isSuccessful) {
+                return@withContext when (response.code) {
+                    404 -> UpdateCheckResult.Error("No releases found on GitHub repository")
+                    403 -> UpdateCheckResult.Error("GitHub API rate limit exceeded. Try again later.")
+                    else -> UpdateCheckResult.Error("GitHub API returned error code ${response.code}")
+                }
+            }
 
-            val responseBody = response.body?.string() ?: return@withContext null
+            val responseBody = response.body?.string() ?: return@withContext UpdateCheckResult.Error("Empty response from GitHub API")
             val jsonObject = JsonParser.parseString(responseBody).asJsonObject
 
-            val tagName = jsonObject.get("tag_name")?.asString ?: return@withContext null
+            val tagName = jsonObject.get("tag_name")?.asString ?: return@withContext UpdateCheckResult.Error("Invalid release data")
             val versionName = tagName.removePrefix("v").removePrefix("V").trim()
             val releaseTitle = jsonObject.get("name")?.takeIf { !it.isJsonNull }?.asString ?: "Release $tagName"
             val releaseNotes = jsonObject.get("body")?.takeIf { !it.isJsonNull }?.asString ?: "No release notes provided."
 
-            val assets = jsonObject.getAsJsonArray("assets") ?: return@withContext null
+            val assets = jsonObject.getAsJsonArray("assets") ?: return@withContext UpdateCheckResult.Error("Release has no assets attached")
             var apkUrl: String? = null
-            var apkSize: Long = 0L
+            var apkSize = 0L
 
             for (i in 0 until assets.size()) {
                 val asset = assets.get(i).asJsonObject
@@ -70,9 +101,11 @@ object UpdateManager {
                 }
             }
 
-            if (apkUrl.isNullOrBlank()) return@withContext null
+            if (apkUrl.isNullOrBlank()) {
+                return@withContext UpdateCheckResult.Error("Release $tagName has no APK asset attached")
+            }
 
-            UpdateInfo(
+            val updateInfo = UpdateInfo(
                 tagName = tagName,
                 versionName = versionName,
                 releaseTitle = releaseTitle,
@@ -80,14 +113,20 @@ object UpdateManager {
                 downloadUrl = apkUrl,
                 fileSize = apkSize
             )
+
+            if (isUpdateAvailable(currentVersion, versionName)) {
+                UpdateCheckResult.UpdateAvailable(updateInfo)
+            } else {
+                UpdateCheckResult.UpToDate(currentVersion)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
-            null
+            UpdateCheckResult.Error("Network error checking for updates: ${e.localizedMessage ?: e.message}")
         }
     }
 
     /**
-     * Compares two semantic version strings (e.g., "1.0.1" > "1.0.0").
+     * Compares two semantic version strings (e.g., "1.2.1" > "1.2.0").
      * Returns true if latestVersion is strictly greater than currentVersion.
      */
     fun isUpdateAvailable(currentVersion: String, latestVersion: String): Boolean {
@@ -126,7 +165,7 @@ object UpdateManager {
             if (targetFile.exists()) targetFile.delete()
 
             val request = Request.Builder().url(downloadUrl).build()
-            val response = getOkHttpClient().newCall(request).execute()
+            val response = updateHttpClient.newCall(request).execute()
             if (!response.isSuccessful) return@withContext null
 
             val body = response.body ?: return@withContext null
