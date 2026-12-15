@@ -58,6 +58,7 @@ import com.xbrutal.kirmada.ui.reader.MangaReaderScreen
 import com.xbrutal.kirmada.ui.state.AppState
 import com.xbrutal.kirmada.ui.state.rememberAppState
 import com.xbrutal.kirmada.ui.theme.KirmadaTheme
+import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
 import kotlinx.coroutines.launch
@@ -108,9 +109,9 @@ fun KirmadaApp(
 
     LaunchedEffect(Unit) {
         if (appState.isAutoCheckUpdatesEnabled) {
-            val release = UpdateManager.fetchLatestRelease()
-            if (release != null && UpdateManager.isUpdateAvailable("1.0.0", release.versionName)) {
-                autoUpdateInfo = release
+            val result = UpdateManager.checkForUpdates(context)
+            if (result is UpdateCheckResult.UpdateAvailable) {
+                autoUpdateInfo = result.updateInfo
                 showAutoUpdateDialog = true
             }
         }

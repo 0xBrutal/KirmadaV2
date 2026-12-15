@@ -8,7 +8,7 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Development Progress
 
-**Overall Progress: 0%**
+**Overall Progress: 35%**
 
 - [ ] Core Libraries
 - [X] Android UI
@@ -29,7 +29,7 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Project Status
 
-**75% Reader**
+**90% Reader**
 
 Development has been going smoothly with reader almost done with many sources.
 We have planned for Downloader after Reader is done.

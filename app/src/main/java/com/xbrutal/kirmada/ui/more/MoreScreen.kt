@@ -1,6 +1,8 @@
 package com.xbrutal.kirmada.ui.more
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,6 +75,7 @@ import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +128,7 @@ fun MoreScreen(
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var showGitHubRedirectDialog by remember { mutableStateOf(false) }
     var isDownloadingApk by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadedBytesStr by remember { mutableStateOf("") }
@@ -335,7 +339,7 @@ fun MoreScreen(
                     onClick = { showClearHistoryDialog = true }
                 )
 
-                val currentVersionStr = "Version 1.0.0"
+                val currentVersionStr = "Version ${UpdateManager.getAppVersionName(context)}"
 
                 SettingSimpleItem(
                     title = "Check for Updates",
@@ -345,15 +349,19 @@ fun MoreScreen(
                         if (isCheckingUpdate) return@SettingSimpleItem
                         isCheckingUpdate = true
                         coroutineScope.launch {
-                            val release = UpdateManager.fetchLatestRelease()
+                            val result = UpdateManager.checkForUpdates(context)
                             isCheckingUpdate = false
-                            if (release != null && UpdateManager.isUpdateAvailable("1.0.0", release.versionName)) {
-                                updateInfo = release
-                                showUpdateDialog = true
-                            } else if (release != null) {
-                                Toast.makeText(context, "Kirmada is up to date! (${release.tagName})", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Failed to check for updates", Toast.LENGTH_SHORT).show()
+                            when (result) {
+                                is UpdateCheckResult.UpdateAvailable -> {
+                                    updateInfo = result.updateInfo
+                                    showUpdateDialog = true
+                                }
+                                is UpdateCheckResult.UpToDate -> {
+                                    Toast.makeText(context, "Kirmada is up to date! (v${result.currentVersion})", Toast.LENGTH_SHORT).show()
+                                }
+                                is UpdateCheckResult.Error -> {
+                                    Toast.makeText(context, result.userMessage, Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }
@@ -370,10 +378,45 @@ fun MoreScreen(
                 SettingSimpleItem(
                     title = "About Kirmada",
                     subtitle = "$currentVersionStr • Built with Material 3 & Jetpack Compose",
-                    icon = Icons.Default.Info
+                    icon = Icons.Default.Info,
+                    onClick = { showGitHubRedirectDialog = true }
                 )
             }
         }
+    }
+
+    // GitHub Redirection Dialog
+    if (showGitHubRedirectDialog) {
+        AlertDialog(
+            onDismissRequest = { showGitHubRedirectDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Visit Kirmada on GitHub?", fontWeight = FontWeight.Bold) },
+            text = { Text("Would you like to open https://github.com/0xBrutal/KirmadaV2 in your web browser?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showGitHubRedirectDialog = false
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/0xBrutal/KirmadaV2")).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }
+                ) {
+                    Text("Open GitHub")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGitHubRedirectDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // Update Available Dialog
