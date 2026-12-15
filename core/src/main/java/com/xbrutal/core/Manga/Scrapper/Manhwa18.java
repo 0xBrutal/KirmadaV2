@@ -148,6 +148,7 @@ public class Manhwa18 implements BaseScrapper{
                 JsonObject item = JsonParser.parseString(decodedJson).getAsJsonObject().get("props").getAsJsonObject().get("manga").getAsJsonObject();
 
                 String desc = Parser.unescapeEntities(item.get("pilot").getAsString(), false);
+                desc = desc.replaceAll("</?p>", "");
                 int statusId = item.get("status_id").getAsInt();
                 String status = switch (statusId) {
                     case 1 -> "Completed";
