@@ -9,6 +9,7 @@ import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
 import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
 
 import org.jsoup.nodes.Document;
@@ -47,7 +48,7 @@ public class Hentai20 implements BaseScrapper{
 
                 Document doc = NetworkHelper.getDocument(url);
 
-                Elements items = Objects.requireNonNull(doc.selectFirst(selector)).select("div.bsx");
+                Elements items = Objects.requireNonNull(doc.selectFirst(selector)).select("div[class=\"bs\"]");
 
                 for(Element item : items){
                     Element a = item.selectFirst("a");
@@ -73,7 +74,12 @@ public class Hentai20 implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.HENTAI20);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.HENTAI20);
+                } else {
+                    listener.onError(e.getMessage(), Sources.HENTAI20);
+                }
             }
         });
     }
@@ -118,7 +124,12 @@ public class Hentai20 implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.HENTAI20);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.HENTAI20);
+                } else {
+                    listener.onError(e.getMessage(), Sources.HENTAI20);
+                }
             }
         });
     }
@@ -156,7 +167,12 @@ public class Hentai20 implements BaseScrapper{
 
                 manga.setChapters(chapters);
             } catch (Exception e) {
-                listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }
@@ -175,7 +191,12 @@ public class Hentai20 implements BaseScrapper{
 
                 listener.onPages(pages);
             } catch (Exception e) {
-                listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }

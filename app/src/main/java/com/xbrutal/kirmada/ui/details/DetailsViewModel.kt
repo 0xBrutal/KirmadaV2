@@ -2,7 +2,9 @@ package com.xbrutal.kirmada.ui.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.xbrutal.core.Manga.Listener.DetailsListener
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Utils.CloudflareChallengeException
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ScrapperFactory
 import kotlinx.coroutines.Job
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 data class DetailsUiState(
     val isDetailsLoading: Boolean = false,
     val detailsError: String? = null,
+    val cfChallengeUrl: String? = null,
     val detailsVersion: Int = 0,
     val isFavorite: Boolean = false,
     val isDescriptionExpanded: Boolean = false,
@@ -43,6 +46,10 @@ class DetailsViewModel : ViewModel() {
             historyJob = null
             _uiState.value = DetailsUiState()
         }
+    }
+
+    fun clearCfChallenge() {
+        _uiState.update { it.copy(cfChallengeUrl = null) }
     }
 
     fun observeFavoriteStatus(repository: MangaRepository, mangaId: String) {
@@ -94,17 +101,29 @@ class DetailsViewModel : ViewModel() {
             return
         }
 
-        _uiState.update { it.copy(isDetailsLoading = true, detailsError = null) }
+        _uiState.update { it.copy(isDetailsLoading = true, detailsError = null, cfChallengeUrl = null) }
 
         val scrapper = ScrapperFactory.getScrapper(manga.src)
-        scrapper.onMangaDetails(manga) { errorMessage ->
-            _uiState.update {
-                it.copy(
-                    isDetailsLoading = false,
-                    detailsError = errorMessage ?: "Failed to load details"
-                )
+        scrapper.onMangaDetails(manga, object : DetailsListener {
+            override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
+                _uiState.update {
+                    it.copy(
+                        isDetailsLoading = false,
+                        detailsError = null,
+                        cfChallengeUrl = challenge.url
+                    )
+                }
             }
-        }
+
+            override fun onError(errorMessage: String?) {
+                _uiState.update {
+                    it.copy(
+                        isDetailsLoading = false,
+                        detailsError = errorMessage ?: "Failed to load details"
+                    )
+                }
+            }
+        })
     }
 
     fun toggleFavorite(repository: MangaRepository, manga: Manga) {

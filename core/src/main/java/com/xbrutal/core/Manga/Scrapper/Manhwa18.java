@@ -12,6 +12,7 @@ import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
 import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
 
 import org.jsoup.Jsoup;
@@ -63,7 +64,7 @@ public class Manhwa18 implements BaseScrapper{
                     String title = item.get("name").getAsString();
                     String id = item.get("slug").getAsString();
                     String url = baseUrl + "/manga/" + id;
-                    String cover = isUpdates ? item.get("cover_url").getAsString() : item.get("cover_image").getAsJsonObject().get("src").getAsString();
+                    String cover = item.has("cover_url") ? item.get("cover_url").getAsString() : item.get("cover_image").getAsJsonObject().get("src").getAsString();
 
                     Manga manga = new Manga(id, title, url, cover, Sources.MANHWA18);
 
@@ -78,8 +79,13 @@ public class Manhwa18 implements BaseScrapper{
                 }
 
                 listener.onMangas(mangas);
-            }catch(Exception e){
-                listener.onError(e.getMessage(), Sources.MANHWA18);
+            } catch(Exception e){
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.MANHWA18);
+                } else {
+                    listener.onError(e.getMessage(), Sources.MANHWA18);
+                }
             }
         });
     }
@@ -128,7 +134,12 @@ public class Manhwa18 implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.MANHWA18);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.MANHWA18);
+                } else {
+                    listener.onError(e.getMessage(), Sources.MANHWA18);
+                }
             }
         });
     }
@@ -186,8 +197,13 @@ public class Manhwa18 implements BaseScrapper{
                 }
 
                 manga.setChapters(chapters);
-            }catch (Exception e){
-                listener.onError(e.getMessage());
+            } catch (Exception e){
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }
@@ -215,7 +231,12 @@ public class Manhwa18 implements BaseScrapper{
 
                 listener.onPages(pages);
             } catch (Exception e) {
-                //listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }

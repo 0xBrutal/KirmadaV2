@@ -21,7 +21,6 @@ public class NetworkHelper {
         return Client.client;
     }
 
-    /*** JSOUP ***/
     //Document
     public static Document getDocument(String url) throws Exception{
         Request request = new Request.Builder().url(url).build();
@@ -79,5 +78,16 @@ public class NetworkHelper {
         Response response = getClient().newCall(request).execute();
 
         return response.body().string();
+    }
+
+    public static CloudflareChallengeException findCloudflareException(Throwable t) {
+        Throwable current = t;
+        while (current != null) {
+            if (current instanceof CloudflareChallengeException) {
+                return (CloudflareChallengeException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Utils.Client
 import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.ui.browse.BrowseScreen
 import com.xbrutal.kirmada.ui.browse.BrowseSidebar
@@ -61,11 +62,13 @@ import com.xbrutal.kirmada.ui.theme.KirmadaTheme
 import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
+import com.xbrutal.kirmada.utils.WebKitCookieJar
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Client.setCookieJar(WebKitCookieJar())
         enableEdgeToEdge()
         setContent {
             val appState = rememberAppState()

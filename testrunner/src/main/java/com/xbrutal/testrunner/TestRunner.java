@@ -13,7 +13,7 @@ import java.util.List;
 
 public class TestRunner {
     static void main() {
-        BaseScrapper src = new Hentai20();
+        BaseScrapper src = new Manhwa18();
         System.out.println("Attaching debugger.... ");
 
         DetailsListener l = errorMessage -> System.err.println("Error: " + errorMessage);
@@ -32,9 +32,7 @@ public class TestRunner {
             }
         };
 
-        //src.onSearchResult("Secret Class", true, l1);
-
-        //src.onPages(null, "https://hentai20.io/secret-class-chapter-232/", null);
+        src.onHomePage(false, true, l1);
 
         // Wait for async execution thread
         try {

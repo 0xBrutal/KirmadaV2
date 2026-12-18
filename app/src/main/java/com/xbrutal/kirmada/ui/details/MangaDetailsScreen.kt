@@ -79,6 +79,7 @@ import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.launch
 
@@ -122,6 +123,18 @@ fun MangaDetailsScreen(
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
 
     val uiState by viewModel.uiState.collectAsState()
+
+    uiState.cfChallengeUrl?.let { targetUrl ->
+        CloudflareResolverDialog(
+            targetUrl = targetUrl,
+            onDismiss = { viewModel.clearCfChallenge() },
+            onSolved = {
+                viewModel.clearCfChallenge()
+                viewModel.loadMangaDetails(manga, repository)
+            }
+        )
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
