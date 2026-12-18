@@ -57,6 +57,7 @@ import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.Sources
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -95,6 +96,17 @@ fun BrowseScreen(
                 ?: item.url.takeIf { !it.isNullOrBlank() }
                 ?: item.title
         }
+    }
+
+    uiState.cfChallengeUrl?.let { targetUrl ->
+        CloudflareResolverDialog(
+            targetUrl = targetUrl,
+            onDismiss = { viewModel.clearCfChallenge() },
+            onSolved = {
+                viewModel.clearCfChallenge()
+                viewModel.retry(repository)
+            }
+        )
     }
 
     LazyVerticalGrid(

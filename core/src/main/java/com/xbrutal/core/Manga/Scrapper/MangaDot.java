@@ -13,6 +13,7 @@ import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.Sources;
 import com.xbrutal.core.Manga.Utils.Validator;
+import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
 
 import org.jsoup.nodes.Document;
@@ -81,7 +82,12 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.MANGADOT);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                } else {
+                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                }
             }
         });
     }
@@ -128,7 +134,12 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.MANGADOT);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                } else {
+                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                }
             }
         });
     }
@@ -177,7 +188,12 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onMangas(mangas);
             } catch (Exception e) {
-                listener.onError(e.getMessage(), Sources.MANGADOT);
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                } else {
+                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                }
             }
         });
     }
@@ -210,7 +226,12 @@ public class MangaDot implements BaseScrapper{
 
                 getChapters(manga, listener);
             } catch (Exception e) {
-                listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }
@@ -247,7 +268,12 @@ public class MangaDot implements BaseScrapper{
                 manga.setScanlators(scanlators);
                 manga.setChapters(chapters);
             } catch (Exception e) {
-                listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }
@@ -269,7 +295,12 @@ public class MangaDot implements BaseScrapper{
 
                 listener.onPages(pages);
             } catch (Exception e) {
-                listener.onError(e.getMessage());
+                CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
+                if (cfe != null) {
+                    listener.onCloudflareChallenge(cfe);
+                } else {
+                    listener.onError(e.getMessage());
+                }
             }
         });
     }

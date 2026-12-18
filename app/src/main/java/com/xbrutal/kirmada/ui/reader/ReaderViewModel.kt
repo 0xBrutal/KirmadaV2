@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.PageListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaType
+import com.xbrutal.core.Utils.CloudflareChallengeException
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 data class ReaderUiState(
     val isLoadingPages: Boolean = false,
     val pagesError: String? = null,
+    val cfChallengeUrl: String? = null,
     val pagesMap: Map<Int, String> = emptyMap(),
     val showControls: Boolean = true,
     val showSettingsSheet: Boolean = false,
@@ -43,6 +45,10 @@ class ReaderViewModel : ViewModel() {
         }
     }
 
+    fun clearCfChallenge() {
+        _uiState.update { it.copy(cfChallengeUrl = null) }
+    }
+
     fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0, defaultMode: ReaderMode? = null) {
         val initialMode = when (manga.type) {
             MangaType.NOVEL -> ReaderMode.NOVEL_TEXT
@@ -55,6 +61,7 @@ class ReaderViewModel : ViewModel() {
                 readerMode = initialMode,
                 isLoadingPages = true,
                 pagesError = null,
+                cfChallengeUrl = null,
                 pagesMap = emptyMap(),
                 currentChapterUrl = chapterUrl,
                 initialPage = savedPage,
@@ -70,7 +77,8 @@ class ReaderViewModel : ViewModel() {
                         it.copy(
                             pagesMap = pages,
                             isLoadingPages = false,
-                            pagesError = null
+                            pagesError = null,
+                            cfChallengeUrl = null
                         )
                     }
                 } else {
@@ -80,6 +88,16 @@ class ReaderViewModel : ViewModel() {
                             pagesError = "No pages returned for this chapter"
                         )
                     }
+                }
+            }
+
+            override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingPages = false,
+                        pagesError = null,
+                        cfChallengeUrl = challenge.url
+                    )
                 }
             }
 

@@ -86,6 +86,7 @@ import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.launch
 
@@ -112,6 +113,17 @@ fun MangaReaderScreen(
     val view = LocalView.current
     val appPreferences = remember(context) { AppPreferences(context) }
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+
+    uiState.cfChallengeUrl?.let { targetUrl ->
+        CloudflareResolverDialog(
+            targetUrl = targetUrl,
+            onDismiss = { viewModel.clearCfChallenge() },
+            onSolved = {
+                viewModel.clearCfChallenge()
+                viewModel.retry(manga)
+            }
+        )
+    }
 
     // Keep Screen On (Wake Lock) preference
     DisposableEffect(appPreferences.isKeepScreenOnEnabled) {

@@ -6,6 +6,7 @@ import com.xbrutal.core.Manga.Listener.ResultListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Utils.CloudflareChallengeException
 import com.xbrutal.kirmada.data.db.toManga
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ScrapperFactory
@@ -19,6 +20,7 @@ data class BrowseUiState(
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val cfChallengeUrl: String? = null,
     val mangas: List<Manga> = emptyList()
 )
 
@@ -46,6 +48,10 @@ class BrowseViewModel : ViewModel() {
         fetchScrapperData(activeFilter, isNsfwEnabled, source, query, selectedGenres, forceRefresh = true, repository = repository)
     }
 
+    fun clearCfChallenge() {
+        _uiState.value = _uiState.value.copy(cfChallengeUrl = null)
+    }
+
     fun fetchScrapperData(
         activeFilter: String,
         isNsfwEnabled: Boolean,
@@ -67,7 +73,7 @@ class BrowseViewModel : ViewModel() {
                 cachedQuery = query
                 cachedGenres = selectedGenres
 
-                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, cfChallengeUrl = null)
                 favoritesJob = viewModelScope.launch {
                     repository.allFavorites.collect { favoritesList ->
                         val mangaList = favoritesList.map { it.toManga() }
@@ -105,7 +111,7 @@ class BrowseViewModel : ViewModel() {
         cachedQuery = query
         cachedGenres = selectedGenres
 
-        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, cfChallengeUrl = null)
         val scrapper = ScrapperFactory.getScrapper(source)
         val listener = object : ResultListener {
             override fun onMangas(mangas: MutableList<Manga>?) {
@@ -113,7 +119,8 @@ class BrowseViewModel : ViewModel() {
                     _uiState.value = _uiState.value.copy(
                         mangas = mangas,
                         isLoading = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        cfChallengeUrl = null
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(
@@ -121,6 +128,14 @@ class BrowseViewModel : ViewModel() {
                         errorMessage = "No items returned from ${source.name}"
                     )
                 }
+            }
+
+            override fun onCloudflareChallenge(challenge: CloudflareChallengeException, src: Sources?) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = null,
+                    cfChallengeUrl = challenge.url
+                )
             }
 
             override fun onError(errorMsg: String?, src: Sources?) {
