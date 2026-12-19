@@ -11,7 +11,7 @@ import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.MangaChapter;
 import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
-import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Manga.MangaSources;
 import com.xbrutal.core.Manga.Utils.Validator;
 import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
@@ -59,7 +59,7 @@ public class MangaDot implements BaseScrapper{
                     String itemUrl = baseUrl + "/manga/" + id;
                     String poster = baseUrl + item.get("photo").getAsString();
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.MANGADOT);
                     manga.setOFFLINE(false);
 
                     JsonElement ele;
@@ -84,9 +84,9 @@ public class MangaDot implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                    listener.onCloudflareChallenge(cfe, MangaSources.MANGADOT);
                 } else {
-                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                    listener.onError(e.getMessage(), MangaSources.MANGADOT);
                 }
             }
         });
@@ -111,7 +111,7 @@ public class MangaDot implements BaseScrapper{
                     String itemUrl = baseUrl + "/manga/" + id;
                     String poster = baseUrl + item.get("photo").getAsString();
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.MANGADOT);
                     manga.setOFFLINE(false);
 
                     JsonElement ele;
@@ -136,9 +136,9 @@ public class MangaDot implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                    listener.onCloudflareChallenge(cfe, MangaSources.MANGADOT);
                 } else {
-                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                    listener.onError(e.getMessage(), MangaSources.MANGADOT);
                 }
             }
         });
@@ -165,7 +165,7 @@ public class MangaDot implements BaseScrapper{
                     String itemUrl = baseUrl + "/manga/" + id;
                     String poster = baseUrl + item.get("photo").getAsString();
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.MANGADOT);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.MANGADOT);
                     manga.setOFFLINE(false);
 
                     JsonElement ele;
@@ -190,9 +190,9 @@ public class MangaDot implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.MANGADOT);
+                    listener.onCloudflareChallenge(cfe, MangaSources.MANGADOT);
                 } else {
-                    listener.onError(e.getMessage(), Sources.MANGADOT);
+                    listener.onError(e.getMessage(), MangaSources.MANGADOT);
                 }
             }
         });

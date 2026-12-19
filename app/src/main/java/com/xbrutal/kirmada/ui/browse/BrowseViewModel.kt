@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Listener.ResultListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaGenre
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Utils.CloudflareChallengeException
 import com.xbrutal.kirmada.data.db.toManga
 import com.xbrutal.kirmada.data.repository.MangaRepository
@@ -32,7 +32,7 @@ class BrowseViewModel : ViewModel() {
 
     private var cachedFilter: String? = null
     private var cachedNsfw: Boolean? = null
-    private var cachedSource: Sources? = null
+    private var cachedSource: MangaSources? = null
     private var cachedQuery: String? = null
     private var cachedGenres: Set<MangaGenre>? = null
 
@@ -40,7 +40,7 @@ class BrowseViewModel : ViewModel() {
         query: String,
         activeFilter: String,
         isNsfwEnabled: Boolean,
-        source: Sources,
+        source: MangaSources,
         selectedGenres: Set<MangaGenre> = emptySet(),
         repository: MangaRepository? = null
     ) {
@@ -49,13 +49,13 @@ class BrowseViewModel : ViewModel() {
     }
 
     fun clearCfChallenge() {
-        _uiState.value = _uiState.value.copy(cfChallengeUrl = null)
+        _uiState.value = _uiState.value.copy(cfChallengeUrl = null, isLoading = false)
     }
 
     fun fetchScrapperData(
         activeFilter: String,
         isNsfwEnabled: Boolean,
-        source: Sources,
+        source: MangaSources,
         query: String = _uiState.value.searchQuery,
         selectedGenres: Set<MangaGenre> = emptySet(),
         forceRefresh: Boolean = false,
@@ -130,7 +130,10 @@ class BrowseViewModel : ViewModel() {
                 }
             }
 
-            override fun onCloudflareChallenge(challenge: CloudflareChallengeException, src: Sources?) {
+            override fun onCloudflareChallenge(challenge: CloudflareChallengeException, src: MangaSources?) {
+                if (src != null) {
+                    cachedSource = src
+                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = null,
@@ -138,7 +141,10 @@ class BrowseViewModel : ViewModel() {
                 )
             }
 
-            override fun onError(errorMsg: String?, src: Sources?) {
+            override fun onError(errorMsg: String?, src: MangaSources?) {
+                if (src != null) {
+                    cachedSource = src
+                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = errorMsg ?: "Failed to connect to ${src?.name ?: source.name}"
@@ -157,9 +163,10 @@ class BrowseViewModel : ViewModel() {
     }
 
     fun retry(repository: MangaRepository? = null) {
+        val s = cachedSource ?: return
+        _uiState.value = _uiState.value.copy(cfChallengeUrl = null, errorMessage = null)
         val f = cachedFilter ?: "Trending"
         val n = cachedNsfw ?: false
-        val s = cachedSource ?: Sources.ATSU
         val q = cachedQuery ?: ""
         val g = cachedGenres ?: emptySet()
         fetchScrapperData(f, n, s, q, g, forceRefresh = true, repository = repository)

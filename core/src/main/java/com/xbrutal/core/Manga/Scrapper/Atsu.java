@@ -12,7 +12,7 @@ import com.xbrutal.core.Manga.MangaChapter;
 import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
-import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Manga.MangaSources;
 import com.xbrutal.core.Manga.Utils.Validator;
 import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
@@ -33,7 +33,6 @@ import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 public class Atsu implements BaseScrapper{
-
     private static final ExecutorService threads = Executors.newFixedThreadPool(5);
     private static final String baseUrl = "https://atsu.moe";
     private static final String cdnUrl = "https://cdn.atsu.moe";
@@ -43,9 +42,10 @@ public class Atsu implements BaseScrapper{
        threads.execute(() -> {
             try{
                 List<Manga> mangas = new ArrayList<>();
-                String url = baseUrl;
-                url += isUpdates ? "/api/home2/hotUpdates?offset=0&limit=40&contentRatings=" : "/api/home2/popular?timeframe=daily&offset=0&limit=40&contentRatings=";
-                url += isNSFW ? "Safe%2CPornographic%2CSuggestive%2CErotica" : "safe";
+                String url = baseUrl + "/api/home2/";
+                url += isUpdates ? "hotUpdates?" : "popular?timeframe=daily&";
+                url += "offset=0&limit=40&contentRatings=";
+                url += isNSFW ? "Safe,Pornographic,Suggestive,Erotica" : "safe";
 
                 String json = NetworkHelper.getResponseJson(url);
                 JsonObject result = JsonParser.parseString(json).getAsJsonObject();
@@ -58,7 +58,7 @@ public class Atsu implements BaseScrapper{
                     String semiPoster = item.get("image").getAsString();
                     String poster = baseUrl + "/static/" + semiPoster;
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.ATSU);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.ATSU);
                     manga.setOFFLINE(false);
 
                     boolean nsfwFlag = item.get("isAdult").getAsBoolean();
@@ -71,13 +71,14 @@ public class Atsu implements BaseScrapper{
 
                     mangas.add(manga);
                 }
+
                 listener.onMangas(mangas);
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.ATSU);
+                    listener.onCloudflareChallenge(cfe, MangaSources.ATSU);
                 } else {
-                    listener.onError(e.getMessage(), Sources.ATSU);
+                    listener.onError(e.getMessage(), MangaSources.ATSU);
                 }
             }
         });
@@ -101,7 +102,7 @@ public class Atsu implements BaseScrapper{
                     String semiPoster = item.get("poster").getAsString();
                     String poster = baseUrl + semiPoster;
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.ATSU);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.ATSU);
                     manga.setOFFLINE(false);
 
                     boolean nsfwFlag = item.get("isAdult").getAsBoolean();
@@ -119,9 +120,9 @@ public class Atsu implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.ATSU);
+                    listener.onCloudflareChallenge(cfe, MangaSources.ATSU);
                 } else {
-                    listener.onError(e.getMessage(), Sources.ATSU);
+                    listener.onError(e.getMessage(), MangaSources.ATSU);
                 }
             }
         });
@@ -153,7 +154,7 @@ public class Atsu implements BaseScrapper{
                     String semiPoster = item.get("poster").getAsString();
                     String poster = baseUrl + semiPoster;
 
-                    Manga manga = new Manga(id, title, itemUrl, poster, Sources.ATSU);
+                    Manga manga = new Manga(id, title, itemUrl, poster, MangaSources.ATSU);
                     manga.setOFFLINE(false);
 
                     boolean nsfwFlag = item.get("isAdult").getAsBoolean();
@@ -171,9 +172,9 @@ public class Atsu implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.ATSU);
+                    listener.onCloudflareChallenge(cfe, MangaSources.ATSU);
                 } else {
-                    listener.onError(e.getMessage(), Sources.ATSU);
+                    listener.onError(e.getMessage(), MangaSources.ATSU);
                 }
             }
         });

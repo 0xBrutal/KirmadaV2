@@ -75,6 +75,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.kirmada.data.db.AppDatabase
@@ -809,7 +810,7 @@ private fun DetailItem(
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 fun MangaDetailsScreenPreview() {
-    val sampleManga = Manga("1", "Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
+    val sampleManga = Manga("1", "Solo Leveling", "", "", MangaSources.ATSU).apply {
         author = listOf("Chugong")
         status = MangaStatus.ONGOING
         type = MangaType.MANHWA

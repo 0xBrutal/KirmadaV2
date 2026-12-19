@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaType
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
@@ -23,9 +23,9 @@ data class FavoriteEntity(
 
 fun FavoriteEntity.toManga(): Manga {
     val sourceEnum = try {
-        Sources.valueOf(src)
+        MangaSources.valueOf(src)
     } catch (_: Exception) {
-        Sources.ATSU
+        MangaSources.ATSU
     }
     val manga = Manga(id, title, url, coverUrl ?: "", sourceEnum)
     manga.isNSFW = isNSFW

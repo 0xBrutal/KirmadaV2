@@ -3,7 +3,7 @@ package com.xbrutal.kirmada.data.preferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.ContentMode
@@ -71,13 +71,13 @@ class AppPreferences(context: Context) {
         }
         set(value) = prefs.edit { putString(KEY_CONTENT_MODE, value.name) }
 
-    var selectedSource: Sources
+    var selectedSource: MangaSources
         get() {
-            val name = prefs.getString(KEY_SOURCE, Sources.ATSU.name)
+            val name = prefs.getString(KEY_SOURCE, MangaSources.ATSU.name)
             return try {
-                Sources.valueOf(name ?: Sources.ATSU.name)
+                MangaSources.valueOf(name ?: MangaSources.ATSU.name)
             } catch (_: Exception) {
-                Sources.ATSU
+                MangaSources.ATSU
             }
         }
         set(value) = prefs.edit { putString(KEY_SOURCE, value.name) }

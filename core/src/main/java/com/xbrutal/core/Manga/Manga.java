@@ -12,10 +12,10 @@ public class Manga {
     private final String title;
     private final String url;
     private final String coverUrl;
-    private final Sources src;
+    private final MangaSources src;
     private transient MangaChangeListener changeListener;
 
-    public Manga(String id, String title, String url, String coverUrl, Sources src){
+    public Manga(String id, String title, String url, String coverUrl, MangaSources src){
         this.id = id;
         this.title = title;
         this.url = url;
@@ -49,7 +49,7 @@ public class Manga {
         return coverUrl;
     }
 
-    public Sources getSrc() {
+    public MangaSources getSrc() {
         return src;
     }
 

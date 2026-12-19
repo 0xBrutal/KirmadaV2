@@ -1,14 +1,15 @@
 package com.xbrutal.kirmada.utils
 
 import com.xbrutal.core.Manga.MangaGenre
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Manga.Utils.AtsuGenreHelper
+import com.xbrutal.core.Manga.Utils.ComixGenreHelper
 import com.xbrutal.core.Manga.Utils.MangaDotGenreHelper
 
 object GenreProvider {
-    fun getGenresForSource(source: Sources): List<MangaGenre> {
+    fun getGenresForSource(source: MangaSources): List<MangaGenre> {
         return when (source) {
-            Sources.ATSU -> listOf(
+            MangaSources.ATSU -> listOf(
                 AtsuGenreHelper.ACTION,
                 AtsuGenreHelper.ADULT,
                 AtsuGenreHelper.ADVENTURE,
@@ -31,7 +32,7 @@ object GenreProvider {
                 AtsuGenreHelper.THRILLER,
                 AtsuGenreHelper.TRAGEDY
             )
-            Sources.MANGADOT -> listOf(
+            MangaSources.MANGADOT -> listOf(
                 MangaDotGenreHelper.ROMANCE,
                 MangaDotGenreHelper.DRAMA,
                 MangaDotGenreHelper.COMEDY,
@@ -154,7 +155,40 @@ object GenreProvider {
                 MangaDotGenreHelper.NECROMANCER,
                 MangaDotGenreHelper.OTOME
             )
-            Sources.MANHWA18, Sources.HENTAI20 -> emptyList()
+            MangaSources.COMIX -> listOf(
+                ComixGenreHelper.ACTION,
+                ComixGenreHelper.ADULT,
+                ComixGenreHelper.ADVENTURE,
+                ComixGenreHelper.BOYS_LOVE,
+                ComixGenreHelper.COMEDY,
+                ComixGenreHelper.CRIME,
+                ComixGenreHelper.DRAMA,
+                ComixGenreHelper.ECCHI,
+                ComixGenreHelper.FANTASY,
+                ComixGenreHelper.GIRLS_LOVE,
+                ComixGenreHelper.HAREM,
+                ComixGenreHelper.HENTAI,
+                ComixGenreHelper.HISTORICAL,
+                ComixGenreHelper.HORROR,
+                ComixGenreHelper.ISEKAI,
+                ComixGenreHelper.MAGICAL_GIRLS,
+                ComixGenreHelper.MATURE,
+                ComixGenreHelper.MECHA,
+                ComixGenreHelper.MEDICAL,
+                ComixGenreHelper.MYSTERY,
+                ComixGenreHelper.PHILOSOPHICAL,
+                ComixGenreHelper.PSYCHOLOGICAL,
+                ComixGenreHelper.ROMANCE,
+                ComixGenreHelper.SCI_FI,
+                ComixGenreHelper.SLICE_OF_LIFE,
+                ComixGenreHelper.SMUT,
+                ComixGenreHelper.SPORTS,
+                ComixGenreHelper.SUPERHERO,
+                ComixGenreHelper.THRILLER,
+                ComixGenreHelper.TRAGEDY,
+                ComixGenreHelper.WUXIA
+            )
+            MangaSources.MANHWA18, MangaSources.HENTAI20 -> emptyList()
         }
     }
 }

@@ -88,12 +88,20 @@ fun CloudflareResolverDialog(
         }
     }
 
-    // Immediate check upon launch
+    // Purge stale clearance cookies for target domain on dialog launch
+    LaunchedEffect(resolvedUrl) {
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setCookie(resolvedUrl, "cf_clearance=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+        cookieManager.setCookie(targetUrl, "cf_clearance=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+        cookieManager.flush()
+    }
+
+    // Active polling loop while waiting for fresh challenge clearance
     LaunchedEffect(Unit) {
-        checkCookies(resolvedUrl)
+        delay(600) // allow initial purge to complete
         while (!isSolvedTriggered) {
-            delay(500)
             checkCookies(resolvedUrl)
+            delay(500)
         }
     }
 
@@ -120,7 +128,7 @@ fun CloudflareResolverDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Security,
-                        contentDescription = "Security Challenge",
+                        contentDescription = "Cloudflare Verification",
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))

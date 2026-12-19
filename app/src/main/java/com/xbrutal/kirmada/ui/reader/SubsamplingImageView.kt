@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import coil.ImageLoader
 import coil.request.ImageRequest
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
@@ -100,7 +99,7 @@ fun SubsamplingImageView(
                             )
                             .build()
 
-                        ImageLoader(context).enqueue(request)
+                        coil.Coil.imageLoader(context).enqueue(request)
                     }
                 }
             }
