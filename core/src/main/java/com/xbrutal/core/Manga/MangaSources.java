@@ -4,6 +4,5 @@ public enum MangaSources {
     ATSU,
     MANGADOT,
     MANHWA18,
-    HENTAI20,
-    COMIX
+    HENTAI20
 }
