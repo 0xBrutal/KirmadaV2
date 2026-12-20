@@ -105,13 +105,20 @@ class BrowseViewModel : ViewModel() {
             return
         }
 
+        val isSourceOrFilterChanged = cachedSource != source || cachedFilter != activeFilter || forceRefresh
+
         cachedFilter = activeFilter
         cachedNsfw = isNsfwEnabled
         cachedSource = source
         cachedQuery = query
         cachedGenres = selectedGenres
 
-        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, cfChallengeUrl = null)
+        _uiState.value = _uiState.value.copy(
+            mangas = if (isSourceOrFilterChanged) emptyList() else _uiState.value.mangas,
+            isLoading = true,
+            errorMessage = null,
+            cfChallengeUrl = null
+        )
         val scrapper = ScrapperFactory.getScrapper(source)
         val listener = object : ResultListener {
             override fun onMangas(mangas: MutableList<Manga>?) {

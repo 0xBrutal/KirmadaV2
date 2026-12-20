@@ -56,6 +56,8 @@ fun SubsamplingImageView(
                 SubsamplingScaleImageView(ctx).apply {
                     setMinimumTileDpi(160)
                     setDoubleTapZoomStyle(SubsamplingScaleImageView.ZOOM_FOCUS_CENTER)
+                    setDoubleTapZoomScale(2.5f)
+                    setDoubleTapZoomDpi(240)
                     setOnStateChangedListener(object : SubsamplingScaleImageView.OnStateChangedListener {
                         override fun onScaleChanged(newScale: Float, origin: Int) {
                             onScaleChange(newScale)

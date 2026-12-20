@@ -1,6 +1,7 @@
 package com.xbrutal.core.Manga.Scrapper;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.xbrutal.core.Manga.Listener.DetailsListener;
@@ -118,9 +119,13 @@ public class Manhwa18 implements BaseScrapper{
                     String title = item.get("name").getAsString();
                     String id = item.get("slug").getAsString();
                     String mangaUrl = baseUrl + "/manga/" + id;
-                    String cover = item.get("cover_image").getAsJsonObject().get("src").getAsString();
 
-                    Manga manga = new Manga(id, title, mangaUrl, cover, MangaSources.MANHWA18);
+                    JsonElement cover = item.get("cover_image");
+                    if(cover.isJsonNull()) continue;
+
+                    String coverUrl = cover.getAsJsonObject().get("src").getAsString();
+
+                    Manga manga = new Manga(id, title, mangaUrl, coverUrl, MangaSources.MANHWA18);
 
                     manga.setNSFW(true);
                     manga.setOFFLINE(false);

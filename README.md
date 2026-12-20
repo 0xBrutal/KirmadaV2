@@ -8,7 +8,7 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Development Progress
 
-**Overall Progress: 35%**
+**Overall Progress: 40%**
 
 - [ ] Core Libraries
 - [X] Android UI
@@ -56,6 +56,23 @@ We being an independent development team does not claim any source or content to
     - Atsu ["https://atsu.moe"]
     - MangaDot ["https://mangadot.net"]
     - Manhwa18 ["https://manhwa18.net"]
+    - Hentai20 ["https://hentai20.io"]
+
+## Contribution
+
+### Who is permitted?
+
+**EVERYONE**
+
+You are welcome to contribute.
+
+### What to contribute?
+
+**ANYTHING**
+
+You can contribute any piece of information you can to keep users be safe from malicious ads.
+
+But we encourage you to do only meaningful PRs, but feel free to experiment.
 
 ## License
 

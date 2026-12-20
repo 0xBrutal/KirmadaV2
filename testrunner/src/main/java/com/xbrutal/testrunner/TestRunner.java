@@ -6,12 +6,13 @@ import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.Scrapper.Atsu;
 import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
 import com.xbrutal.core.Manga.MangaSources;
+import com.xbrutal.core.Manga.Scrapper.Manhwa18;
 
 import java.util.List;
 
 public class TestRunner {
     static void main() {
-        BaseScrapper src = new Atsu();
+        BaseScrapper src = new Manhwa18();
         System.out.println("Attaching debugger.... ");
 
         DetailsListener l = errorMessage -> System.err.println("Error: " + errorMessage);
@@ -30,7 +31,8 @@ public class TestRunner {
             }
         };
 
-        src.onHomePage(false, true, l1);
+        //src.onHomePage(false, true, l1);
+        src.onSearchResult("One", true, l1);
 
         // Wait for async execution thread
         try {
