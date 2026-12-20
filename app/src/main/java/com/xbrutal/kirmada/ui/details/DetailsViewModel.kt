@@ -49,7 +49,7 @@ class DetailsViewModel : ViewModel() {
     }
 
     fun clearCfChallenge() {
-        _uiState.update { it.copy(cfChallengeUrl = null) }
+        _uiState.update { it.copy(cfChallengeUrl = null, isDetailsLoading = false) }
     }
 
     fun observeFavoriteStatus(repository: MangaRepository, mangaId: String) {

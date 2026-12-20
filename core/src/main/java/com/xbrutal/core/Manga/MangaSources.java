@@ -1,6 +1,6 @@
 package com.xbrutal.core.Manga;
 
-public enum Sources {
+public enum MangaSources {
     ATSU,
     MANGADOT,
     MANHWA18,

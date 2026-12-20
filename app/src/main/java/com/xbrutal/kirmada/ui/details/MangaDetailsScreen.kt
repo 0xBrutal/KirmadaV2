@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Favorite
@@ -75,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.kirmada.data.db.AppDatabase
@@ -147,22 +149,27 @@ fun MangaDetailsScreen(
         viewModel.loadMangaDetails(manga, repository)
     }
 
-    // Chapters list derived from loaded manga chapters & scanlators map
+    // Chapters list derived from loaded manga chapters & scanlators map (filters out unnumbered chapters)
     val chaptersList = remember(manga, uiState.detailsVersion) {
         val chapters = manga.chapters
         if (!chapters.isNullOrEmpty()) {
             val scanlators = manga.scanlators
-            chapters.map { chapter ->
+            chapters.mapNotNull { chapter ->
                 val scanlatorName = if (scanlators != null && scanlators.containsKey(chapter.provider)) {
                     scanlators[chapter.provider] ?: "Primary Scan"
                 } else {
                     "Primary Scan"
                 }
-                ChapterDetails(title = chapter.title, url = chapter.url, translator = scanlatorName)
+                val details = ChapterDetails(title = chapter.title, url = chapter.url, translator = scanlatorName)
+                if (details.number != null) details else null
             }
         } else {
             emptyList()
         }
+    }
+
+    val lastReadChapterNum = remember(uiState.lastReadChapterTitle) {
+        uiState.lastReadChapterTitle?.let { ChapterUtils.parseChapterNumber(it) }
     }
 
     val filteredChapters = remember(
@@ -625,13 +632,20 @@ fun MangaDetailsScreen(
                 if (filteredChapters.isNotEmpty()) {
                     // Chapter List Items displaying normalized title & translator badge
                     itemsIndexed(filteredChapters, key = { index, ch -> "${ch.title}_${ch.translator}_$index" }) { _, ch ->
+                        val isLastRead = uiState.lastReadChapterUrl == ch.url || uiState.lastReadChapterTitle == ch.title
+                        val isRead = isLastRead || (lastReadChapterNum != null && ch.number != null && ch.number <= lastReadChapterNum)
+
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { onChapterClick(ch.title, ch.url) },
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            color = if (isLastRead) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -641,16 +655,33 @@ fun MangaDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = ch.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = ch.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isLastRead) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isRead && !isLastRead) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (isRead) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = "Read",
+                                                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (isLastRead) 1f else 0.6f),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(top = 2.dp)
+                                        modifier = Modifier.padding(top = 4.dp)
                                     ) {
                                         Text(
                                             text = ch.translator,
@@ -665,15 +696,33 @@ fun MangaDetailsScreen(
                                                 )
                                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                                         )
-                                        if (ch.number != null) {
+                                        if (isLastRead) {
                                             Text(
-                                                text = " • Ch. ${if (ch.number % 1.0 == 0.0) ch.number.toInt() else ch.number}",
+                                                text = " • Last Read",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = MaterialTheme.colorScheme.primary,
                                                 fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(start = 6.dp)
                                             )
                                         }
+                                    }
+                                }
+
+                                // Chapter number side badge (Requirement #2)
+                                if (ch.number != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Ch. ${if (ch.number % 1.0 == 0.0) ch.number.toInt() else ch.number}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
                                     }
                                 }
 
@@ -809,7 +858,7 @@ private fun DetailItem(
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 fun MangaDetailsScreenPreview() {
-    val sampleManga = Manga("1", "Solo Leveling", "", "", com.xbrutal.core.Manga.Sources.ATSU).apply {
+    val sampleManga = Manga("1", "Solo Leveling", "", "", MangaSources.ATSU).apply {
         author = listOf("Chugong")
         status = MangaStatus.ONGOING
         type = MangaType.MANHWA

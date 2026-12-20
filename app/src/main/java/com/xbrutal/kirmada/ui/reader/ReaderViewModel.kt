@@ -46,7 +46,7 @@ class ReaderViewModel : ViewModel() {
     }
 
     fun clearCfChallenge() {
-        _uiState.update { it.copy(cfChallengeUrl = null) }
+        _uiState.update { it.copy(cfChallengeUrl = null, isLoadingPages = false) }
     }
 
     fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0, defaultMode: ReaderMode? = null) {
@@ -135,6 +135,7 @@ class ReaderViewModel : ViewModel() {
 
     fun retry(manga: Manga) {
         val url = _uiState.value.currentChapterUrl ?: return
+        _uiState.update { it.copy(cfChallengeUrl = null, pagesError = null) }
         initReader(manga, url)
     }
 

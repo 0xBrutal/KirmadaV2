@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import coil.ImageLoader
 import coil.request.ImageRequest
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
@@ -57,6 +56,8 @@ fun SubsamplingImageView(
                 SubsamplingScaleImageView(ctx).apply {
                     setMinimumTileDpi(160)
                     setDoubleTapZoomStyle(SubsamplingScaleImageView.ZOOM_FOCUS_CENTER)
+                    setDoubleTapZoomScale(2.5f)
+                    setDoubleTapZoomDpi(240)
                     setOnStateChangedListener(object : SubsamplingScaleImageView.OnStateChangedListener {
                         override fun onScaleChanged(newScale: Float, origin: Int) {
                             onScaleChange(newScale)
@@ -100,7 +101,7 @@ fun SubsamplingImageView(
                             )
                             .build()
 
-                        ImageLoader(context).enqueue(request)
+                        coil.Coil.imageLoader(context).enqueue(request)
                     }
                 }
             }

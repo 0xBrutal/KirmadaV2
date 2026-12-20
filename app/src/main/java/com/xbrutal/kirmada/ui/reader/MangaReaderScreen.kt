@@ -18,7 +18,14 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import android.view.KeyEvent
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -192,6 +200,16 @@ fun MangaReaderScreen(
         }
     }
 
+    // Format chapter display to show number only (Requirement #7)
+    val activeChapterDisplay = remember(activeChapterTitle) {
+        val num = ChapterUtils.parseChapterNumber(activeChapterTitle)
+        if (num != null) {
+            "Ch. ${if (num % 1.0 == 0.0) num.toInt() else num}"
+        } else {
+            activeChapterTitle
+        }
+    }
+
     // Pure chapter navigation callbacks using current active chapter state
     val onPreviousChapter: () -> Unit = {
         val prevChapter = ChapterUtils.findPreviousChapter(chapters, activeChapterUrl, activeChapterTitle)
@@ -211,9 +229,9 @@ fun MangaReaderScreen(
         uiState.pagesMap.toSortedMap().values.toList()
     }
     val pageCount = pagesList.size.coerceAtLeast(1)
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount })
-    val webtoonListState = rememberLazyListState()
-    val novelScrollState = rememberScrollState()
+    val pagerState = key(activeChapterUrl) { rememberPagerState(initialPage = 0, pageCount = { pageCount }) }
+    val webtoonListState = key(activeChapterUrl) { rememberLazyListState() }
+    val novelScrollState = key(activeChapterUrl) { rememberScrollState() }
 
     // Reset ALL scroll positions to 0 when chapter URL or pages change
     LaunchedEffect(uiState.currentChapterUrl) {
@@ -277,8 +295,19 @@ fun MangaReaderScreen(
         }
     }
 
-    // Auto-record history in Room database (skips if Incognito mode is active)
-    LaunchedEffect(activeChapterTitle, activeChapterUrl, progress, isIncognito, uiState.isLoadingPages) {
+    // Current discrete page index to prevent continuous sub-pixel DB write triggers during scroll
+    val currentDiscretePage by remember(pagerState, webtoonListState, uiState.readerMode) {
+        derivedStateOf {
+            if (uiState.readerMode == ReaderMode.WEBTOON_VERTICAL) {
+                webtoonListState.firstVisibleItemIndex
+            } else {
+                pagerState.currentPage
+            }
+        }
+    }
+
+    // Auto-record history in Room database on discrete page changes (skips continuous sub-pixel scroll floats and Incognito mode)
+    LaunchedEffect(activeChapterTitle, activeChapterUrl, currentDiscretePage, isIncognito, uiState.isLoadingPages) {
         if (activeChapterTitle.isNotBlank() && activeChapterUrl.isNotBlank() && !uiState.isLoadingPages) {
             viewModel.recordHistory(
                 repository = repository,
@@ -318,7 +347,42 @@ fun MangaReaderScreen(
         )
     }
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown) {
+                    val keyCode = keyEvent.nativeKeyEvent.keyCode
+                    if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                        coroutineScope.launch {
+                            val next = (pagerState.currentPage + 1).coerceAtMost(pageCount - 1)
+                            pagerState.animateScrollToPage(next)
+                            if (uiState.readerMode == ReaderMode.WEBTOON_VERTICAL) {
+                                webtoonListState.animateScrollToItem(next)
+                            }
+                        }
+                        true
+                    } else if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                        coroutineScope.launch {
+                            val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
+                            pagerState.animateScrollToPage(prev)
+                            if (uiState.readerMode == ReaderMode.WEBTOON_VERTICAL) {
+                                webtoonListState.animateScrollToItem(prev)
+                            }
+                        }
+                        true
+                    } else false
+                } else false
+            }
+    ) {
         when {
             uiState.isLoadingPages -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -326,7 +390,7 @@ fun MangaReaderScreen(
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Loading $activeChapterTitle...",
+                            text = "Loading $activeChapterDisplay...",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
@@ -524,7 +588,7 @@ fun MangaReaderScreen(
         FloatingReaderControls(
             visible = uiState.showControls,
             title = manga.title,
-            currentChapter = activeChapterTitle,
+            currentChapter = activeChapterDisplay,
             currentPage = pagerState.currentPage + 1,
             totalPages = pageCount,
             readerMode = uiState.readerMode,

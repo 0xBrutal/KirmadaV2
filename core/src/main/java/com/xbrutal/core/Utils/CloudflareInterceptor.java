@@ -34,7 +34,6 @@ public class CloudflareInterceptor implements Interceptor {
 
                 throw new CloudflareChallengeException(
                         url,
-                        host,
                         "Cloudflare challenge detected (" + code + ") for " + host,
                         requestHeaders
                 );
@@ -54,17 +53,26 @@ public class CloudflareInterceptor implements Interceptor {
             return false;
         }
 
+        // Cloudflare challenge pages are ALWAYS HTML responses.
+        // Never inspect images, audio, or non-HTML data.
+        String contentType = response.header("Content-Type");
+        if (contentType != null) {
+            String lowerType = contentType.toLowerCase();
+            if (!lowerType.contains("text/html") && !lowerType.contains("application/xhtml+xml")) {
+                return false;
+            }
+        }
+
         try {
             ResponseBody peekedBody = response.peekBody(PEEK_LIMIT_BYTES);
             String html = peekedBody.string();
 
-            return html.contains("Just a moment...")
+            return html.contains("<title>Just a moment...</title>")
                     || html.contains("Attention Required! | Cloudflare")
                     || html.contains("challenges.cloudflare.com")
                     || html.contains("cf-turnstile")
                     || html.contains("_cf_chl_opt")
-                    || html.contains("id=\"challenge-form\"")
-                    || html.contains("cf-challenge");
+                    || html.contains("id=\"challenge-form\"");
         } catch (Exception ignored) {
         }
 

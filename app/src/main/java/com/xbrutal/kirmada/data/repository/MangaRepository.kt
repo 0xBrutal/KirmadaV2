@@ -67,7 +67,22 @@ class MangaRepository(private val database: AppDatabase) {
             lastReadChapterUrl = chapterUrl,
             progress = run {
                 val chaptersList = manga.chapters
-                if (finalTotalChapters > 0 && !chaptersList.isNullOrEmpty()) {
+                if (!manga.isOFFLINE && !chaptersList.isNullOrEmpty()) {
+                    // Requirement #6: For online manga, calculate progress using current chapter number / latest chapter number
+                    val currentNum = ChapterUtils.parseChapterNumber(chapterTitle)
+                    val maxNum = chaptersList.mapNotNull { ChapterUtils.parseChapterNumber(it.title) }.maxOrNull()
+                    if (currentNum != null && maxNum != null && maxNum > 0.0) {
+                        (currentNum.toFloat() / maxNum.toFloat()).coerceIn(0f, 1f)
+                    } else if (finalTotalChapters > 0) {
+                        val rawIndex = chaptersList.indexOfFirst { it.url == chapterUrl || it.title == chapterTitle }
+                        if (rawIndex >= 0) {
+                            ((rawIndex + 1f) / finalTotalChapters.toFloat()).coerceIn(0f, 1f)
+                        } else progress.coerceIn(0f, 1f)
+                    } else {
+                        progress.coerceIn(0f, 1f)
+                    }
+                } else if (finalTotalChapters > 0 && !chaptersList.isNullOrEmpty()) {
+                    // For offline/downloaded manga, calculate progress using chapter index position
                     val rawIndex = chaptersList.indexOfFirst { it.url == chapterUrl || it.title == chapterTitle }
                     if (rawIndex >= 0) {
                         val isDescending = if (chaptersList.size > 1) {

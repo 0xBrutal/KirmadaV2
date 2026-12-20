@@ -5,9 +5,8 @@ import com.xbrutal.core.Manga.Listener.ResultListener;
 import com.xbrutal.core.Manga.Manga;
 import com.xbrutal.core.Manga.Scrapper.Atsu;
 import com.xbrutal.core.Manga.Scrapper.BaseScrapper;
-import com.xbrutal.core.Manga.Scrapper.Hentai20;
+import com.xbrutal.core.Manga.MangaSources;
 import com.xbrutal.core.Manga.Scrapper.Manhwa18;
-import com.xbrutal.core.Manga.Sources;
 
 import java.util.List;
 
@@ -27,12 +26,13 @@ public class TestRunner {
             }
 
             @Override
-            public void onError(String errorMessage, Sources src) {
+            public void onError(String errorMessage, MangaSources src) {
                 System.err.println("Error from source " + src + ": " + errorMessage);
             }
         };
 
-        src.onHomePage(false, true, l1);
+        //src.onHomePage(false, true, l1);
+        src.onSearchResult("One", true, l1);
 
         // Wait for async execution thread
         try {

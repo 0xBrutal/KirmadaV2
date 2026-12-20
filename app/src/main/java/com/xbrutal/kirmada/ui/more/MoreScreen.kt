@@ -3,6 +3,7 @@ package com.xbrutal.kirmada.ui.more
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,8 +38,10 @@ import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -121,6 +124,7 @@ fun MoreScreen(
     var showOrientationDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showClearCloudflareDialog by remember { mutableStateOf(false) }
     var showReaderModeDialog by remember { mutableStateOf(false) }
     var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
     var cacheSizeStr by remember { mutableStateOf(getFormattedCacheSize(context)) }
@@ -235,6 +239,13 @@ fun MoreScreen(
                     subtitle = dnsSubtitle,
                     icon = Icons.Default.Dns,
                     onClick = { showDnsDialog = true }
+                )
+
+                SettingSimpleItem(
+                    title = "Reset Cloudflare Clearance & Tokens",
+                    subtitle = "Clears saved cf_clearance cookies & session tokens across all sources. Use if network/IP changed.",
+                    icon = Icons.Default.VpnKey,
+                    onClick = { showClearCloudflareDialog = true }
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -910,6 +921,33 @@ fun MoreScreen(
                 TextButton(onClick = { showReaderModeDialog = false }) {
                     Text("Close")
                 }
+            }
+        )
+    }
+
+    // Clear Cloudflare Clearance & Tokens Dialog
+    if (showClearCloudflareDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCloudflareDialog = false },
+            icon = { Icon(Icons.Default.VpnKey, contentDescription = "Reset Cloudflare") },
+            title = { Text("Reset Cloudflare Clearance & Tokens?", fontWeight = FontWeight.Bold) },
+            text = { Text("This will clear all stored cf_clearance cookies across all sources. Use this if you changed networks (Wi-Fi/Cellular/VPN) and a source is failing to load.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.removeAllCookies(null)
+                        cookieManager.flush()
+                        Toast.makeText(context, "Cloudflare clearance reset!", Toast.LENGTH_SHORT).show()
+                        showClearCloudflareDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Reset All", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCloudflareDialog = false }) { Text("Cancel") }
             }
         )
     }

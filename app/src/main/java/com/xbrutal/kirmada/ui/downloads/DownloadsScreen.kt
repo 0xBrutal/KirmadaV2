@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xbrutal.core.Manga.Manga
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -50,9 +50,9 @@ fun DownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val downloadedTitles = listOf(
-        DownloadRecord(Manga("1", "Solo Leveling", "", "", Sources.ATSU), 179, 1240.5f),
-        DownloadRecord(Manga("2", "Jujutsu Kaisen", "", "", Sources.ATSU), 50, 420.0f),
-        DownloadRecord(Manga("3", "Tower of God", "", "", Sources.ATSU), 120, 980.2f)
+        DownloadRecord(Manga("1", "Solo Leveling", "", "", MangaSources.ATSU), 179, 1240.5f),
+        DownloadRecord(Manga("2", "Jujutsu Kaisen", "", "", MangaSources.ATSU), 50, 420.0f),
+        DownloadRecord(Manga("3", "Tower of God", "", "", MangaSources.ATSU), 120, 980.2f)
     )
 
     Column(

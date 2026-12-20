@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xbrutal.core.Manga.Manga
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
@@ -174,19 +174,19 @@ fun BrowseScreen(
         // Multi-Source Selection Tabs (Only show if not viewing local Favourites)
         if (!appState.activeFilter.equals("Favourites", ignoreCase = true) && !appState.activeFilter.equals("Favorites", ignoreCase = true)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                val sourcesList = remember(appState.isNsfwEnabled) {
+                val mangaSourcesLists = remember(appState.isNsfwEnabled) {
                     if (appState.isNsfwEnabled) {
-                        Sources.entries.toTypedArray()
+                        MangaSources.entries.toTypedArray()
                     } else {
-                        Sources.entries.filter { it != Sources.MANHWA18 && it != Sources.HENTAI20 }.toTypedArray()
+                        MangaSources.entries.filter { it != MangaSources.MANHWA18 && it != MangaSources.HENTAI20 }.toTypedArray()
                     }
                 }
                 PrimaryScrollableTabRow(
-                    selectedTabIndex = sourcesList.indexOf(selectedSourceTab).coerceAtLeast(0),
+                    selectedTabIndex = mangaSourcesLists.indexOf(selectedSourceTab).coerceAtLeast(0),
                     edgePadding = 12.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    sourcesList.forEach { source ->
+                    mangaSourcesLists.forEach { source ->
                         Tab(
                             selected = appState.selectedSource == source,
                             onClick = { appState.updateSelectedSource(source) },

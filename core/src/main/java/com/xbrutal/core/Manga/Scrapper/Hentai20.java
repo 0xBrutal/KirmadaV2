@@ -8,7 +8,7 @@ import com.xbrutal.core.Manga.MangaChapter;
 import com.xbrutal.core.Manga.MangaGenre;
 import com.xbrutal.core.Manga.MangaStatus;
 import com.xbrutal.core.Manga.MangaType;
-import com.xbrutal.core.Manga.Sources;
+import com.xbrutal.core.Manga.MangaSources;
 import com.xbrutal.core.Utils.CloudflareChallengeException;
 import com.xbrutal.core.Utils.NetworkHelper;
 
@@ -59,7 +59,7 @@ public class Hentai20 implements BaseScrapper{
                     String itemUrl = a.attr("href");
                     String coverUrl = Objects.requireNonNull(item.selectFirst("img")).attr("src");
 
-                    Manga manga = new Manga(itemUrl, title, itemUrl, coverUrl, Sources.HENTAI20);
+                    Manga manga = new Manga(itemUrl, title, itemUrl, coverUrl, MangaSources.HENTAI20);
 
                     String rateString = Objects.requireNonNull(item.selectFirst("div.numscore")).text();
                     float rating = Float.parseFloat(rateString);
@@ -76,9 +76,9 @@ public class Hentai20 implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.HENTAI20);
+                    listener.onCloudflareChallenge(cfe, MangaSources.HENTAI20);
                 } else {
-                    listener.onError(e.getMessage(), Sources.HENTAI20);
+                    listener.onError(e.getMessage(), MangaSources.HENTAI20);
                 }
             }
         });
@@ -109,7 +109,7 @@ public class Hentai20 implements BaseScrapper{
                     String itemUrl = a.attr("href");
                     String coverUrl = Objects.requireNonNull(item.selectFirst("img")).attr("src");
 
-                    Manga manga = new Manga(itemUrl, title, itemUrl, coverUrl, Sources.HENTAI20);
+                    Manga manga = new Manga(itemUrl, title, itemUrl, coverUrl, MangaSources.HENTAI20);
 
                     String rateString = Objects.requireNonNull(item.selectFirst("div.numscore")).text();
                     float rating = Float.parseFloat(rateString);
@@ -126,9 +126,9 @@ public class Hentai20 implements BaseScrapper{
             } catch (Exception e) {
                 CloudflareChallengeException cfe = NetworkHelper.findCloudflareException(e);
                 if (cfe != null) {
-                    listener.onCloudflareChallenge(cfe, Sources.HENTAI20);
+                    listener.onCloudflareChallenge(cfe, MangaSources.HENTAI20);
                 } else {
-                    listener.onError(e.getMessage(), Sources.HENTAI20);
+                    listener.onError(e.getMessage(), MangaSources.HENTAI20);
                 }
             }
         });
@@ -161,7 +161,7 @@ public class Hentai20 implements BaseScrapper{
                     String number = item.attr("data-num");
                     String url = Objects.requireNonNull(item.selectFirst("a")).attr("href");
 
-                    MangaChapter ch = new MangaChapter(number, Sources.HENTAI20.toString(), number, url);
+                    MangaChapter ch = new MangaChapter(number, MangaSources.HENTAI20.toString(), number, url);
                     chapters.add(ch);
                 }
 

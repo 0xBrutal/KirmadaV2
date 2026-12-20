@@ -44,6 +44,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import coil.Coil
+import coil.ImageLoader
+import android.net.ConnectivityManager
+import android.net.Network
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Utils.Client
 import com.xbrutal.kirmada.data.preferences.StartupTab
@@ -66,9 +70,25 @@ import com.xbrutal.kirmada.utils.WebKitCookieJar
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Client.setCookieJar(WebKitCookieJar())
+
+        val imageLoader = ImageLoader.Builder(this)
+            .okHttpClient { Client.client }
+            .crossfade(true)
+            .build()
+        Coil.setImageLoader(imageLoader)
+
+        val connectivityManager = getSystemService(ConnectivityManager::class.java)
+        networkCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+            }
+        }
+        connectivityManager?.registerDefaultNetworkCallback(networkCallback!!)
+
         enableEdgeToEdge()
         setContent {
             val appState = rememberAppState()
@@ -79,6 +99,16 @@ class MainActivity : ComponentActivity() {
             ) {
                 KirmadaApp(appState = appState)
             }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        networkCallback?.let { cb ->
+            try {
+                val connectivityManager = getSystemService(ConnectivityManager::class.java)
+                connectivityManager?.unregisterNetworkCallback(cb)
+            } catch (_: Exception) {}
         }
     }
 }

@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.MangaGenre
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.AppThemeMode
@@ -31,7 +31,7 @@ class AppState(private val preferences: AppPreferences? = null) {
     var isNsfwEnabled by mutableStateOf(preferences?.isNsfwEnabled ?: false)
         private set
 
-    var selectedSource by mutableStateOf(preferences?.selectedSource ?: Sources.ATSU)
+    var selectedSource by mutableStateOf(preferences?.selectedSource ?: MangaSources.ATSU)
         private set
 
     var dnsOption by mutableStateOf(preferences?.dnsOption ?: DNSOptions.SYSTEM)
@@ -74,7 +74,7 @@ class AppState(private val preferences: AppPreferences? = null) {
         preferences?.contentMode = mode
     }
 
-    fun updateSelectedSource(source: Sources) {
+    fun updateSelectedSource(source: MangaSources) {
         if (selectedSource != source) {
             selectedGenresSet = emptySet()
             selectedGenre = null
@@ -167,8 +167,8 @@ class AppState(private val preferences: AppPreferences? = null) {
         isNsfwEnabled = newValue
         preferences?.isNsfwEnabled = newValue
 
-        if (!newValue && (selectedSource == Sources.MANHWA18 || selectedSource == Sources.HENTAI20)) {
-            updateSelectedSource(Sources.ATSU)
+        if (!newValue && (selectedSource == MangaSources.MANHWA18 || selectedSource == MangaSources.HENTAI20)) {
+            updateSelectedSource(MangaSources.ATSU)
         }
     }
 }

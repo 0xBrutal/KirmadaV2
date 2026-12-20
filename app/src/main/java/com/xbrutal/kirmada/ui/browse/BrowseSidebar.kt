@@ -45,7 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xbrutal.core.Manga.Sources
+import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.kirmada.ui.state.AppState
 import com.xbrutal.kirmada.utils.GenreProvider
 
@@ -169,9 +169,9 @@ fun BrowseSidebar(
 
             val availableSources = remember(appState.isNsfwEnabled) {
                 if (appState.isNsfwEnabled) {
-                    Sources.entries
+                    MangaSources.entries
                 } else {
-                    Sources.entries.filter { it != Sources.MANHWA18 && it != Sources.HENTAI20 }
+                    MangaSources.entries.filter { it != MangaSources.MANHWA18 && it != MangaSources.HENTAI20 }
                 }
             }
 
