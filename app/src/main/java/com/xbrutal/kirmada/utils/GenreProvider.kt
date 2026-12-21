@@ -3,6 +3,7 @@ package com.xbrutal.kirmada.utils
 import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Manga.Utils.AtsuGenreHelper
+import com.xbrutal.core.Manga.Utils.MangaBallGenreHelper
 import com.xbrutal.core.Manga.Utils.MangaDotGenreHelper
 
 object GenreProvider {
@@ -153,6 +154,44 @@ object GenreProvider {
                 MangaDotGenreHelper.MYTH,
                 MangaDotGenreHelper.NECROMANCER,
                 MangaDotGenreHelper.OTOME
+            )
+            MangaSources.MANGABALL -> listOf(
+                MangaBallGenreHelper.ACTION,
+                MangaBallGenreHelper.COMEDY,
+                MangaBallGenreHelper.ADVENTURE,
+                MangaBallGenreHelper.ISEKAI,
+                MangaBallGenreHelper.FANTASY,
+                MangaBallGenreHelper.SCI_FI,
+                MangaBallGenreHelper.ROMANCE,
+                MangaBallGenreHelper.DRAMA,
+                MangaBallGenreHelper.SLICE_OF_LIFE,
+                MangaBallGenreHelper.MYSTERY,
+                MangaBallGenreHelper.PSYCHOLOGICAL,
+                MangaBallGenreHelper.THRILLER,
+                MangaBallGenreHelper.CRIME,
+                MangaBallGenreHelper.HORROR,
+                MangaBallGenreHelper.GIRLS_LOVE,
+                MangaBallGenreHelper.HISTORICAL,
+                MangaBallGenreHelper.TRAGEDY,
+                MangaBallGenreHelper.PHILOSOPHICAL,
+                MangaBallGenreHelper.BOYS_LOVE,
+                MangaBallGenreHelper.SPORTS,
+                MangaBallGenreHelper.WUXIA,
+                MangaBallGenreHelper.MECHA,
+                MangaBallGenreHelper.MAGICAL_GIRLS,
+                MangaBallGenreHelper.SUPERHERO,
+                MangaBallGenreHelper.MEDICAL,
+                MangaBallGenreHelper.ECCHI,
+                MangaBallGenreHelper.USER_CREATED,
+                MangaBallGenreHelper.MATURE,
+                MangaBallGenreHelper.YAOI,
+                MangaBallGenreHelper.ADULT,
+                MangaBallGenreHelper.SMUT,
+                MangaBallGenreHelper.YURI,
+                MangaBallGenreHelper.SHOUNEN_AI,
+                MangaBallGenreHelper.JOSEI,
+                MangaBallGenreHelper.SHOUJO,
+                MangaBallGenreHelper.REVENGE
             )
             MangaSources.MANHWA18, MangaSources.HENTAI20 -> emptyList()
         }
