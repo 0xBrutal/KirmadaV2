@@ -44,7 +44,13 @@ class MangaRepository(private val database: AppDatabase) {
     ) {
         if (isIncognito) return
 
-        val existing = historyDao.getHistoryById(manga.id)
+        val targetMangaId = if (manga.isOFFLINE) {
+            com.xbrutal.kirmada.data.download.DownloadIds.offlineMangaId(manga.src.name, manga.id)
+        } else {
+            com.xbrutal.kirmada.data.download.DownloadIds.rawMangaId(manga.id)
+        }
+
+        val existing = historyDao.getHistoryById(targetMangaId)
         val finalTotalChapters = if (totalChapters > 0) {
             totalChapters
         } else {
@@ -52,8 +58,8 @@ class MangaRepository(private val database: AppDatabase) {
         }
 
         val historyEntity = HistoryEntity(
-            mangaId = manga.id,
-            title = manga.title,
+            mangaId = targetMangaId,
+            title = if (manga.isOFFLINE) "${manga.title} (Offline)" else manga.title,
             url = manga.url,
             coverUrl = manga.coverUrl,
             src = manga.src.name,

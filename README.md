@@ -8,13 +8,13 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Development Progress
 
-**Overall Progress: 40%**
+**Overall Progress: 80%**
 
-- [ ] Core Libraries
+- [-] Core Libraries
 - [X] Android UI
 - [X] Reader
 - [ ] Media Player
-- [ ] Downloader
+- [X] Downloader
 - [X] Network Configurations
 - [X] Other Utilities
 
@@ -29,12 +29,9 @@ Rebuilt from the ground up, V2 aims to overcome the limitations of its predecess
 
 ## Project Status
 
-**90% Reader**
+**Bug Fixes**
 
-Development has been going smoothly with reader almost done with many sources.
-We have planned for Downloader after Reader is done.
-
-We fully acknowledge that Reader will never be 100% and will keep requiring updates.
+Testing and Fixing bugs with adding new small features before starting movies, animes.
 
 ## Platform Support
 
@@ -55,6 +52,7 @@ We being an independent development team does not claim any source or content to
 #### Manga / Manhwa
     - Atsu ["https://atsu.moe"]
     - MangaDot ["https://mangadot.net"]
+    - MangaBall ["https://mangaball.net"]
     - Manhwa18 ["https://manhwa18.net"]
     - Hentai20 ["https://hentai20.io"]
 

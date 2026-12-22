@@ -50,6 +50,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Utils.Client
+import com.xbrutal.kirmada.data.download.DownloadCoordinator
 import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.ui.browse.BrowseScreen
 import com.xbrutal.kirmada.ui.browse.BrowseSidebar
@@ -66,7 +67,6 @@ import com.xbrutal.kirmada.ui.theme.KirmadaTheme
 import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
-import com.xbrutal.kirmada.utils.WebKitCookieJar
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -74,10 +74,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Client.setCookieJar(WebKitCookieJar())
 
         val imageLoader = ImageLoader.Builder(this)
-            .okHttpClient { Client.client }
+            .okHttpClient { Client.getHttpClient() }
             .crossfade(true)
             .build()
         Coil.setImageLoader(imageLoader)
@@ -100,6 +99,13 @@ class MainActivity : ComponentActivity() {
                 KirmadaApp(appState = appState)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Pick up queued work if a foreground-service timeout or process
+        // restart left runnable jobs behind while the UI was away.
+        DownloadCoordinator.get(this).resumeOnAppStart()
     }
 
     override fun onDestroy() {
@@ -269,6 +275,7 @@ fun KirmadaApp(
                         DownloadsScreen(
                             appState = appState,
                             onOpenSidebar = openSidebar,
+                            onMangaSelect = { manga -> selectedManga = manga },
                             modifier = contentModifier
                         )
                     }
@@ -341,7 +348,12 @@ fun KirmadaApp(
                     onClick = {
                         isDownloadingAutoApk = true
                         coroutineScope.launch {
-                            val apkFile = UpdateManager.downloadApk(context, release.downloadUrl) { progress, downloadedBytes, totalBytes ->
+                            val apkFile = UpdateManager.downloadApk(
+                                context,
+                                release.downloadUrl,
+                                release.versionName,
+                                release.fileSize
+                            ) { progress, downloadedBytes, totalBytes ->
                                 autoDownloadProgress = progress
                                 val downMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
                                 val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))

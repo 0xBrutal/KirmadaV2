@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -189,10 +191,19 @@ private fun HeroMangaCard(
                             SuggestionChip(
                                 onClick = {},
                                 label = {
-                                    Text(
-                                        text = manga.src?.name ?: "ATSU",
-                                        fontSize = 10.sp
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = if (manga.isOFFLINE) Icons.Default.DownloadForOffline else Icons.Default.Public,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (manga.isOFFLINE) "Offline" else (manga.src?.name ?: "ATSU"),
+                                            fontSize = 10.sp
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.height(24.dp)
                             )
@@ -397,6 +408,39 @@ private fun GridMangaCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                // Offline / Online Tag Badge
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp),
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (manga.isOFFLINE) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.95f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                    },
+                    shadowElevation = 2.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (manga.isOFFLINE) Icons.Default.DownloadForOffline else Icons.Default.Public,
+                            contentDescription = if (manga.isOFFLINE) "Offline" else "Online",
+                            tint = if (manga.isOFFLINE) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = if (manga.isOFFLINE) "Offline" else "Online",
+                            color = if (manga.isOFFLINE) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

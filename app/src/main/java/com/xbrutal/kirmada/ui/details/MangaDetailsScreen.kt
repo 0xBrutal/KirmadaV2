@@ -1,5 +1,10 @@
 package com.xbrutal.kirmada.ui.details
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -13,11 +18,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,11 +82,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.xbrutal.core.Download.DownloadState
+import com.xbrutal.core.Download.SourceCandidate
+import com.xbrutal.core.Download.SourceSelector
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.core.Manga.MangaChapter
 import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Manga.MangaStatus
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.download.DownloadCoordinator
+import com.xbrutal.kirmada.data.download.DownloadIds
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
 import com.xbrutal.kirmada.utils.ChapterUtils
@@ -89,7 +103,9 @@ data class ChapterDetails(
     val title: String,
     val url: String,
     val translator: String,
-    val number: Double? = parseChapterNumber(title)
+    val number: Double? = parseChapterNumber(title),
+    val providerId: String = "",
+    val chapter: MangaChapter? = null
 )
 
 fun parseChapterNumber(title: String): Double? {
@@ -123,6 +139,23 @@ fun MangaDetailsScreen(
 
     val context = LocalContext.current
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+    val downloadCoordinator = remember(context) { DownloadCoordinator.get(context) }
+    val mangaKey = remember(manga.src, manga.id) { DownloadIds.mangaKey(manga.src.name, manga.id) }
+    val downloadedChapters by downloadCoordinator.repository
+        .observeChaptersForManga(mangaKey)
+        .collectAsState(initial = emptyList())
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val askForNotificationPermission = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
 
     val uiState by viewModel.uiState.collectAsState()
 
@@ -146,7 +179,7 @@ fun MangaDetailsScreen(
         viewModel.resetStateIfNewManga(manga.id)
         viewModel.observeFavoriteStatus(repository, manga.id)
         viewModel.observeHistoryStatus(repository, manga.id)
-        viewModel.loadMangaDetails(manga, repository)
+        viewModel.loadMangaDetails(manga, repository, downloadCoordinator.repository)
     }
 
     // Chapters list derived from loaded manga chapters & scanlators map (filters out unnumbered chapters)
@@ -160,7 +193,13 @@ fun MangaDetailsScreen(
                 } else {
                     "Primary Scan"
                 }
-                val details = ChapterDetails(title = chapter.title, url = chapter.url, translator = scanlatorName)
+                val details = ChapterDetails(
+                    title = chapter.title,
+                    url = chapter.url,
+                    translator = scanlatorName,
+                    providerId = chapter.provider,
+                    chapter = chapter
+                )
                 if (details.number != null) details else null
             }
         } else {
@@ -172,25 +211,78 @@ fun MangaDetailsScreen(
         uiState.lastReadChapterTitle?.let { ChapterUtils.parseChapterNumber(it) }
     }
 
+    val completedUrls = remember(downloadedChapters) {
+        downloadedChapters.filter { it.state == DownloadState.COMPLETED.name }.map { it.chapterUrl }.toSet()
+    }
+    val completedKeys = remember(downloadedChapters) {
+        downloadedChapters.filter { it.state == DownloadState.COMPLETED.name }
+            .map { DownloadIds.chapterKeyFromTitle(it.chapterTitle, it.chapterUrl) }.toSet()
+    }
+    val queuedUrls = remember(downloadedChapters) {
+        downloadedChapters.filter {
+            it.state == DownloadState.QUEUED.name ||
+                it.state == DownloadState.RESOLVING.name ||
+                it.state == DownloadState.DOWNLOADING.name ||
+                it.state == DownloadState.PAUSED.name ||
+                it.state == DownloadState.FAILED.name ||
+                it.state == DownloadState.NEEDS_VERIFICATION.name
+        }.map { it.chapterUrl }.toSet()
+    }
+    val isChapterDownloaded: (ChapterDetails) -> Boolean = { chapter ->
+        chapter.url in completedUrls ||
+            DownloadIds.chapterKeyFromTitle(chapter.title, chapter.url) in completedKeys
+    }
+    val isChapterQueued: (ChapterDetails) -> Boolean = { chapter ->
+        chapter.url in queuedUrls || isChapterDownloaded(chapter)
+    }
+
     val filteredChapters = remember(
         uiState.chapterSearchQuery,
         uiState.isSortAscending,
         uiState.isSingleScanMode,
+        uiState.isDownloadedOnly,
+        completedUrls,
+        completedKeys,
         chaptersList
     ) {
-        val filtered = chaptersList.filter { ch ->
+        val searchFiltered = chaptersList.filter { ch ->
             uiState.chapterSearchQuery.isEmpty() || ch.title.contains(uiState.chapterSearchQuery, ignoreCase = true) || ch.translator.contains(uiState.chapterSearchQuery, ignoreCase = true)
         }
-        val deduplicated = if (uiState.isSingleScanMode) {
-            filtered.groupBy { it.number ?: it.title }.map { [_, chList] -> chList.first() }
+        val downloadedFiltered = if (uiState.isDownloadedOnly) {
+            searchFiltered.filter { isChapterDownloaded(it) }
         } else {
-            filtered
+            searchFiltered
+        }
+        val deduplicated = if (uiState.isSingleScanMode) {
+            downloadedFiltered.groupBy { it.number ?: it.title }.map { (_, chList) -> chList.first() }
+        } else {
+            downloadedFiltered
         }
         val sorted = deduplicated.sortedWith(
             compareBy<ChapterDetails> { it.number ?: Double.MAX_VALUE }
                 .thenBy { it.translator }
         )
         if (uiState.isSortAscending) sorted else sorted.reversed()
+    }
+
+    val queueChapters: (List<ChapterDetails>) -> Unit = { selected ->
+        if (selected.isNotEmpty()) {
+            askForNotificationPermission()
+            coroutineScope.launch {
+                val outcome = downloadCoordinator.enqueueChapters(
+                    manga,
+                    selected.mapNotNull { it.chapter }
+                )
+                val message = when {
+                    outcome.queued > 0 && outcome.skipped > 0 ->
+                        "Queued ${outcome.queued} chapter(s); ${outcome.skipped} already downloaded or queued"
+                    outcome.queued > 0 -> "Queued ${outcome.queued} chapter(s) for download"
+                    outcome.skipped > 0 -> "Those chapters are already downloaded or queued"
+                    else -> "Nothing was queued"
+                }
+                snackbarHostState.showSnackbar(message)
+            }
+        }
     }
 
     Scaffold(
@@ -578,6 +670,15 @@ fun MangaDetailsScreen(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Downloaded Only Filter Button
+                            IconButton(onClick = { viewModel.toggleDownloadedOnly() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Downloaded Only Filter",
+                                    tint = if (uiState.isDownloadedOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
                             // Deduplicate Scans Toggle Button
                             IconButton(onClick = { viewModel.toggleSingleScanMode() }) {
                                 Icon(
@@ -634,13 +735,16 @@ fun MangaDetailsScreen(
                     itemsIndexed(filteredChapters, key = { index, ch -> "${ch.title}_${ch.translator}_$index" }) { _, ch ->
                         val isLastRead = uiState.lastReadChapterUrl == ch.url || uiState.lastReadChapterTitle == ch.title
                         val isRead = isLastRead || (lastReadChapterNum != null && ch.number != null && ch.number <= lastReadChapterNum)
+                        val isDownloaded = isChapterDownloaded(ch)
+                        val isQueued = isChapterQueued(ch)
+                        val canOpen = !manga.isOFFLINE || isDownloaded
 
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { onChapterClick(ch.title, ch.url) },
+                                .clickable(enabled = canOpen) { onChapterClick(ch.title, ch.url) },
                             color = if (isLastRead) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
                             } else {
@@ -706,6 +810,24 @@ fun MangaDetailsScreen(
                                                 modifier = Modifier.padding(start = 6.dp)
                                             )
                                         }
+                                        if (isDownloaded) {
+                                            Text(
+                                                text = " • Offline",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(start = 6.dp)
+                                            )
+                                        } else if (isQueued) {
+                                            Text(
+                                                text = " • Downloading",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(start = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
 
@@ -726,11 +848,20 @@ fun MangaDetailsScreen(
                                     }
                                 }
 
-                                IconButton(onClick = {}) {
+                                IconButton(
+                                    onClick = {
+                                        if (!isDownloaded) queueChapters(listOf(ch))
+                                    },
+                                    enabled = !isDownloaded
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Download Chapter",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
+                                        contentDescription = if (isDownloaded) "Downloaded" else "Download Chapter",
+                                        tint = if (isDownloaded) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -752,10 +883,38 @@ fun MangaDetailsScreen(
         }
     }
 
-    // Batch Download Dialog with Range Input
+    // Batch Download Dialog: smart newest-per-chapter selection with a preview
+    // and per-chapter scan overrides before anything is queued.
     if (uiState.showBatchDialog) {
         var startChapterInput by remember { mutableStateOf("1") }
         var endChapterInput by remember { mutableStateOf("50") }
+        var overrides by remember { mutableStateOf<Map<String, ChapterDetails>>(emptyMap()) }
+
+        val startNum = startChapterInput.toDoubleOrNull() ?: 1.0
+        val endNum = endChapterInput.toDoubleOrNull() ?: 50.0
+        val rangeChapters = chaptersList.filter { ch -> ch.number != null && ch.number in startNum..endNum }
+        val rangeKeys = rangeChapters.mapNotNull { ch ->
+            ch.number?.let { DownloadIds.normalizeNumber(it) }
+        }.distinct().sortedBy { it.toDoubleOrNull() ?: Double.MAX_VALUE }
+        val candidates = chaptersList.mapIndexedNotNull { index, ch ->
+            ch.number?.let { number ->
+                SourceCandidate(
+                    ch,
+                    DownloadIds.normalizeNumber(number),
+                    ch.providerId,
+                    ch.translator,
+                    ch.chapter?.uploadedAt,
+                    ch.chapter?.scanPriority ?: 0,
+                    index
+                )
+            }
+        }.filter { it.chapterKey in rangeKeys }
+        val smartSelection = SourceSelector.selectNewestPerChapter(candidates)
+        val chosen = rangeKeys.mapNotNull { key ->
+            val pick = overrides[key] ?: (smartSelection[key]?.payload as? ChapterDetails)
+            pick?.let { key to it }
+        }
+        val uniqueScans = chosen.map { it.second.translator }.distinct()
 
         AlertDialog(
             onDismissRequest = { viewModel.setBatchDialogVisible(false) },
@@ -767,18 +926,18 @@ fun MangaDetailsScreen(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(end = 8.dp)
                     )
-                    Text("Batch Download Range", fontWeight = FontWeight.Bold)
+                    Text("Batch Download", fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column {
                     Text(
-                        text = "Enter the chapter range to download. Automatically selects the primary translation available for each chapter number.",
+                        text = "The newest available scan is chosen for each chapter. Tap a chapter below to switch its scan before downloading.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -802,28 +961,91 @@ fun MangaDetailsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (chosen.isEmpty()) {
+                        Text(
+                            text = "No chapters with numbers in this range.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        Text(
+                            text = "${chosen.size} chapter(s) • ${uniqueScans.size} scan(s): ${uniqueScans.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(chosen, key = { it.first }) { (key, chapter) ->
+                                val options = SourceSelector.candidatesForChapter(candidates, key)
+                                    .mapNotNull { it.payload as? ChapterDetails }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = options.size > 1) {
+                                            if (options.size > 1) {
+                                                val index = options.indexOfFirst { it.url == chapter.url }
+                                                val next = options[(index + 1).mod(options.size)]
+                                                overrides = overrides + (key to next)
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = chapter.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = chapter.translator,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (options.size > 1) {
+                                            Text(
+                                                text = "${options.size} scans • tap",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(start = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = chosen.isNotEmpty(),
                     onClick = {
-                        val startNum = startChapterInput.toDoubleOrNull() ?: 1.0
-                        val endNum = endChapterInput.toDoubleOrNull() ?: 50.0
-
-                        val selectedBatch = chaptersList
-                            .filter { ch -> ch.number != null && ch.number in startNum..endNum }
-                            .groupBy { it.number }
-                            .mapValues { [_, chList] -> chList.first() }
-
                         viewModel.setBatchDialogVisible(false)
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Queued ${selectedBatch.size} chapters (Ch. ${startNum.toInt()} to ${endNum.toInt()}) for batch download!"
-                            )
-                        }
+                        queueChapters(chosen.map { it.second })
                     }
                 ) {
-                    Text("Download Range")
+                    Text(if (chosen.isEmpty()) "Download" else "Download ${chosen.size}")
                 }
             },
             dismissButton = {

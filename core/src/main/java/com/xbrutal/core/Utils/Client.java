@@ -20,6 +20,13 @@ public class Client {
         }
     }
 
+    public static synchronized OkHttpClient getHttpClient() {
+        if (client == null) {
+            GenHttpClient(DNSOptions.SYSTEM);
+        }
+        return client;
+    }
+
     public static void GenHttpClient(DNSOptions choice) {
         if (choice != null) {
             currentDnsOption = choice;

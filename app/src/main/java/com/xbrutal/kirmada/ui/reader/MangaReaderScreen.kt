@@ -90,6 +90,7 @@ import coil.request.ImageRequest
 import coil.size.Size
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.download.DownloadRepository
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
@@ -121,6 +122,7 @@ fun MangaReaderScreen(
     val view = LocalView.current
     val appPreferences = remember(context) { AppPreferences(context) }
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+    val downloadRepository = remember(context) { DownloadRepository.get(context) }
 
     uiState.cfChallengeUrl?.let { targetUrl ->
         CloudflareResolverDialog(
@@ -182,7 +184,13 @@ fun MangaReaderScreen(
     }
 
     LaunchedEffect(manga.id, chapterUrl) {
-        viewModel.initReader(manga, chapterUrl, defaultMode = appPreferences.defaultReaderMode)
+        viewModel.initReader(
+            manga,
+            chapterUrl,
+            defaultMode = appPreferences.defaultReaderMode,
+            chapterTitle = chapterTitle,
+            downloadRepository = downloadRepository
+        )
     }
 
     val chapters = manga.chapters
@@ -214,14 +222,24 @@ fun MangaReaderScreen(
     val onPreviousChapter: () -> Unit = {
         val prevChapter = ChapterUtils.findPreviousChapter(chapters, activeChapterUrl, activeChapterTitle)
         if (prevChapter != null) {
-            viewModel.initReader(manga, prevChapter.url)
+            viewModel.initReader(
+                manga,
+                prevChapter.url,
+                chapterTitle = prevChapter.title,
+                downloadRepository = downloadRepository
+            )
         }
     }
 
     val onNextChapter: () -> Unit = {
         val nextChapter = ChapterUtils.findNextChapter(chapters, activeChapterUrl, activeChapterTitle)
         if (nextChapter != null) {
-            viewModel.initReader(manga, nextChapter.url)
+            viewModel.initReader(
+                manga,
+                nextChapter.url,
+                chapterTitle = nextChapter.title,
+                downloadRepository = downloadRepository
+            )
         }
     }
 
