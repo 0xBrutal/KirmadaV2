@@ -487,7 +487,12 @@ fun MoreScreen(
                     onClick = {
                         isDownloadingApk = true
                         coroutineScope.launch {
-                            val apkFile = UpdateManager.downloadApk(context, release.downloadUrl) { progress, downloadedBytes, totalBytes ->
+                            val apkFile = UpdateManager.downloadApk(
+                                context,
+                                release.downloadUrl,
+                                release.versionName,
+                                release.fileSize
+                            ) { progress, downloadedBytes, totalBytes ->
                                 downloadProgress = progress
                                 val downMb = "%.1f".format(downloadedBytes / (1024f * 1024f))
                                 val totalMb = "%.1f".format(totalBytes / (1024f * 1024f))

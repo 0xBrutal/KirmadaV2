@@ -65,6 +65,7 @@ object UpdateManager {
      */
     suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
         val currentVersion = getAppVersionName(context)
+        cleanUpOldApks(context, currentVersion)
         try {
             val request = Request.Builder()
                 .url(RELEASES_API_URL)
@@ -149,19 +150,89 @@ object UpdateManager {
         return false
     }
 
+    private fun getApkDirectory(context: Context): File {
+        val apkDir = File(context.cacheDir, "apks")
+        if (!apkDir.exists()) apkDir.mkdirs()
+        return apkDir
+    }
+
+    /**
+     * Checks if a valid cached APK file already exists for the given version.
+     */
+    fun getCachedApk(context: Context, versionName: String = "", expectedSize: Long = 0L): File? {
+        val apkDir = getApkDirectory(context)
+        val safeVersion = versionName.ifBlank { "latest" }.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+        val targetFile = File(apkDir, "update_$safeVersion.apk")
+        val fallbackFile = File(apkDir, "update.apk")
+
+        val candidates = listOf(targetFile, fallbackFile)
+        for (candidate in candidates) {
+            if (candidate.exists() && candidate.isFile && candidate.length() > 0L) {
+                if (expectedSize <= 0L || candidate.length() == expectedSize) {
+                    return candidate
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Cleans up old or obsolete APK files in cache to save disk space.
+     */
+    fun cleanUpOldApks(context: Context, currentVersion: String = getAppVersionName(context)) {
+        try {
+            val apkDir = File(context.cacheDir, "apks")
+            if (!apkDir.exists() || !apkDir.isDirectory) return
+
+            val files = apkDir.listFiles() ?: return
+            for (file in files) {
+                if (!file.isFile) continue
+                val name = file.name
+                if (name.endsWith(".tmp")) {
+                    if (System.currentTimeMillis() - file.lastModified() > TimeUnit.DAYS.toMillis(1)) {
+                        file.delete()
+                    }
+                    continue
+                }
+                if (name.startsWith("update_") && name.endsWith(".apk")) {
+                    val fileVersion = name.removePrefix("update_").removeSuffix(".apk").replace("_", ".")
+                    if (!isUpdateAvailable(currentVersion, fileVersion)) {
+                        file.delete()
+                    }
+                } else if (name == "update.apk") {
+                    file.delete()
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     /**
      * Downloads the APK file to cache directory with live progress callback.
+     * Uses version-aware cache check to avoid re-downloading if already present.
      */
     suspend fun downloadApk(
         context: Context,
         downloadUrl: String,
+        versionName: String = "",
+        expectedSize: Long = 0L,
         onProgress: (progress: Float, downloadedBytes: Long, totalBytes: Long) -> Unit
     ): File? = withContext(Dispatchers.IO) {
-        try {
-            val apkDir = File(context.cacheDir, "apks")
-            if (!apkDir.exists()) apkDir.mkdirs()
+        val cached = getCachedApk(context, versionName, expectedSize)
+        if (cached != null) {
+            val len = cached.length()
+            onProgress(1f, len, len)
+            return@withContext cached
+        }
 
-            val targetFile = File(apkDir, "update.apk")
+        try {
+            val apkDir = getApkDirectory(context)
+            val safeVersion = versionName.ifBlank { "latest" }.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+            val targetFile = File(apkDir, "update_$safeVersion.apk")
+            val tempFile = File(apkDir, "update_$safeVersion.apk.tmp")
+
+            if (tempFile.exists()) tempFile.delete()
             if (targetFile.exists()) targetFile.delete()
 
             val request = Request.Builder().url(downloadUrl).build()
@@ -172,7 +243,7 @@ object UpdateManager {
             val totalBytes = body.contentLength()
 
             body.byteStream().use { inputStream ->
-                FileOutputStream(targetFile).use { outputStream ->
+                FileOutputStream(tempFile).use { outputStream ->
                     val buffer = ByteArray(8192)
                     var bytesRead: Int
                     var downloadedBytes = 0L
@@ -187,7 +258,12 @@ object UpdateManager {
                 }
             }
 
-            targetFile
+            if (tempFile.exists() && tempFile.length() > 0L) {
+                tempFile.renameTo(targetFile)
+                targetFile
+            } else {
+                null
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null

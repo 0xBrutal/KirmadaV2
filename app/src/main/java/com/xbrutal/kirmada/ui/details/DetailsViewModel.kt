@@ -2,9 +2,12 @@ package com.xbrutal.kirmada.ui.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.xbrutal.core.Download.DownloadState
 import com.xbrutal.core.Manga.Listener.DetailsListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Utils.CloudflareChallengeException
+import com.xbrutal.kirmada.data.download.DownloadIds
+import com.xbrutal.kirmada.data.download.DownloadRepository
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ScrapperFactory
 import kotlinx.coroutines.Job
@@ -24,6 +27,7 @@ data class DetailsUiState(
     val chapterSearchQuery: String = "",
     val isSortAscending: Boolean = false,
     val isSingleScanMode: Boolean = false,
+    val isDownloadedOnly: Boolean = false,
     val showBatchDialog: Boolean = false,
     val lastReadChapterTitle: String? = null,
     val lastReadChapterUrl: String? = null
@@ -77,7 +81,11 @@ class DetailsViewModel : ViewModel() {
         }
     }
 
-    fun loadMangaDetails(manga: Manga, repository: MangaRepository? = null) {
+    fun loadMangaDetails(
+        manga: Manga,
+        repository: MangaRepository? = null,
+        downloadRepository: DownloadRepository? = null
+    ) {
         resetStateIfNewManga(manga.id)
 
         manga.setChangeListener { _ ->
@@ -96,34 +104,68 @@ class DetailsViewModel : ViewModel() {
             }
         }
 
-        if (!manga.description.isNullOrEmpty() && !manga.chapters.isNullOrEmpty()) {
-            _uiState.update { it.copy(isDetailsLoading = false) }
-            return
+        viewModelScope.launch {
+            if (manga.isOFFLINE) {
+                if (downloadRepository != null) {
+                    val rawId = DownloadIds.rawMangaId(manga.id)
+                    val key = DownloadIds.mangaKey(manga.src.name, rawId)
+                    val downloadedEntity = downloadRepository.getMangaEntity(key)
+                    if (downloadedEntity != null) {
+                        val completedChapters = downloadRepository.dao.getChaptersSnapshot(key)
+                            .filter { it.state == DownloadState.COMPLETED.name }
+                        val loadedManga = downloadedEntity.toManga(
+                            downloadRepository.gson,
+                            offline = true,
+                            completedChapters = completedChapters
+                        )
+                        if (manga.description.isNullOrEmpty()) manga.description = loadedManga.description
+                        if (manga.author.isNullOrEmpty()) manga.author = loadedManga.author
+                        if (manga.genres.isNullOrEmpty()) manga.genres = loadedManga.genres
+                        if (manga.scanlators.isNullOrEmpty()) manga.scanlators = loadedManga.scanlators
+                        manga.chapters = loadedManga.chapters
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isDetailsLoading = false,
+                        detailsVersion = it.detailsVersion + 1,
+                        detailsError = if (manga.chapters.isNullOrEmpty()) {
+                            "No saved chapter list for this download"
+                        } else null
+                    )
+                }
+                return@launch
+            }
+
+            if (!manga.description.isNullOrEmpty() && !manga.chapters.isNullOrEmpty()) {
+                _uiState.update { it.copy(isDetailsLoading = false) }
+                return@launch
+            }
+
+            _uiState.update { it.copy(isDetailsLoading = true, detailsError = null, cfChallengeUrl = null) }
+
+            val scrapper = ScrapperFactory.getScrapper(manga.src)
+            scrapper.onMangaDetails(manga, object : DetailsListener {
+                override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
+                    _uiState.update {
+                        it.copy(
+                            isDetailsLoading = false,
+                            detailsError = null,
+                            cfChallengeUrl = challenge.url
+                        )
+                    }
+                }
+
+                override fun onError(errorMessage: String?) {
+                    _uiState.update {
+                        it.copy(
+                            isDetailsLoading = false,
+                            detailsError = if (!manga.chapters.isNullOrEmpty()) null else (errorMessage ?: "Failed to load details")
+                        )
+                    }
+                }
+            })
         }
-
-        _uiState.update { it.copy(isDetailsLoading = true, detailsError = null, cfChallengeUrl = null) }
-
-        val scrapper = ScrapperFactory.getScrapper(manga.src)
-        scrapper.onMangaDetails(manga, object : DetailsListener {
-            override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
-                _uiState.update {
-                    it.copy(
-                        isDetailsLoading = false,
-                        detailsError = null,
-                        cfChallengeUrl = challenge.url
-                    )
-                }
-            }
-
-            override fun onError(errorMessage: String?) {
-                _uiState.update {
-                    it.copy(
-                        isDetailsLoading = false,
-                        detailsError = errorMessage ?: "Failed to load details"
-                    )
-                }
-            }
-        })
     }
 
     fun toggleFavorite(repository: MangaRepository, manga: Manga) {
@@ -146,6 +188,10 @@ class DetailsViewModel : ViewModel() {
 
     fun toggleSingleScanMode() {
         _uiState.update { it.copy(isSingleScanMode = !it.isSingleScanMode) }
+    }
+
+    fun toggleDownloadedOnly() {
+        _uiState.update { it.copy(isDownloadedOnly = !it.isDownloadedOnly) }
     }
 
     fun setBatchDialogVisible(visible: Boolean) {

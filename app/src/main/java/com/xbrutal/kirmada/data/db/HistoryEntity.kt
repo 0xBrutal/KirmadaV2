@@ -32,7 +32,12 @@ fun HistoryEntity.toManga(): Manga {
     } catch (_: Exception) {
         MangaSources.ATSU
     }
-    val manga = Manga(mangaId, title, url, coverUrl ?: "", sourceEnum)
+    val effectiveId = if (isOFFLINE) {
+        com.xbrutal.kirmada.data.download.DownloadIds.offlineMangaId(src, mangaId)
+    } else {
+        com.xbrutal.kirmada.data.download.DownloadIds.rawMangaId(mangaId)
+    }
+    val manga = Manga(effectiveId, title, url, coverUrl ?: "", sourceEnum)
     manga.isNSFW = isNSFW
     manga.isOFFLINE = isOFFLINE
     rating?.let { manga.setRating(it) }

@@ -6,6 +6,8 @@ import com.xbrutal.core.Manga.Listener.PageListener
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaType
 import com.xbrutal.core.Utils.CloudflareChallengeException
+import com.xbrutal.kirmada.data.download.DownloadIds
+import com.xbrutal.kirmada.data.download.DownloadRepository
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
@@ -36,6 +38,10 @@ class ReaderViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(ReaderUiState())
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
 
+    private var loadGeneration = 0
+    private var lastChapterTitle: String = ""
+    private var lastRepository: DownloadRepository? = null
+
     fun loadPreferences(appPreferences: AppPreferences) {
         _uiState.update {
             it.copy(
@@ -49,12 +55,22 @@ class ReaderViewModel : ViewModel() {
         _uiState.update { it.copy(cfChallengeUrl = null, isLoadingPages = false) }
     }
 
-    fun initReader(manga: Manga, chapterUrl: String, savedPage: Int = 0, defaultMode: ReaderMode? = null) {
+    fun initReader(
+        manga: Manga,
+        chapterUrl: String,
+        savedPage: Int = 0,
+        defaultMode: ReaderMode? = null,
+        chapterTitle: String = "",
+        downloadRepository: DownloadRepository? = null
+    ) {
         val initialMode = when (manga.type) {
             MangaType.NOVEL -> ReaderMode.NOVEL_TEXT
             MangaType.MANHWA -> ReaderMode.WEBTOON_VERTICAL
             else -> defaultMode ?: _uiState.value.readerMode
         }
+        lastChapterTitle = chapterTitle
+        lastRepository = downloadRepository ?: lastRepository
+        val generation = ++loadGeneration
 
         _uiState.update {
             it.copy(
@@ -69,47 +85,96 @@ class ReaderViewModel : ViewModel() {
             )
         }
 
-        val scrapper = ScrapperFactory.getScrapper(manga.src)
-        scrapper.onPages(manga, chapterUrl, object : PageListener {
-            override fun onPages(pages: MutableMap<Int, String>?) {
-                if (!pages.isNullOrEmpty()) {
+        val repo = lastRepository
+        if (repo != null) {
+            viewModelScope.launch {
+                val mangaKey = DownloadIds.mangaKey(manga.src.name, manga.id)
+                val local = repo.getCompletedChapter(mangaKey, chapterTitle, chapterUrl)
+                val localPages = local?.let { repo.loadLocalPages(it, manga.type == MangaType.NOVEL) }
+                if (generation != loadGeneration) return@launch
+                if (localPages != null && localPages.pages.isNotEmpty()) {
                     _uiState.update {
                         it.copy(
-                            pagesMap = pages,
+                            pagesMap = localPages.pages,
                             isLoadingPages = false,
                             pagesError = null,
                             cfChallengeUrl = null
                         )
                     }
-                } else {
+                    return@launch
+                }
+                if (manga.isOFFLINE) {
                     _uiState.update {
                         it.copy(
                             isLoadingPages = false,
-                            pagesError = "No pages returned for this chapter"
+                            pagesError = "This chapter is not downloaded"
+                        )
+                    }
+                    return@launch
+                }
+                loadOnline(manga, chapterUrl, generation)
+            }
+        } else {
+            loadOnline(manga, chapterUrl, generation)
+        }
+    }
+
+    private fun loadOnline(manga: Manga, chapterUrl: String, generation: Int) {
+        try {
+            val scrapper = ScrapperFactory.getScrapper(manga.src)
+            scrapper.onPages(manga, chapterUrl, object : PageListener {
+                override fun onPages(pages: MutableMap<Int, String>?) {
+                    if (generation != loadGeneration) return
+                    if (!pages.isNullOrEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                pagesMap = pages,
+                                isLoadingPages = false,
+                                pagesError = null,
+                                cfChallengeUrl = null
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoadingPages = false,
+                                pagesError = "No pages returned for this chapter"
+                            )
+                        }
+                    }
+                }
+
+                override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
+                    if (generation != loadGeneration) return
+                    _uiState.update {
+                        it.copy(
+                            isLoadingPages = false,
+                            pagesError = null,
+                            cfChallengeUrl = challenge.url
                         )
                     }
                 }
-            }
 
-            override fun onCloudflareChallenge(challenge: CloudflareChallengeException) {
+                override fun onError(errorMessage: String?) {
+                    if (generation != loadGeneration) return
+                    _uiState.update {
+                        it.copy(
+                            isLoadingPages = false,
+                            pagesError = errorMessage ?: "Failed to load chapter pages"
+                        )
+                    }
+                }
+            })
+        } catch (error: Exception) {
+            if (generation == loadGeneration) {
                 _uiState.update {
                     it.copy(
                         isLoadingPages = false,
-                        pagesError = null,
-                        cfChallengeUrl = challenge.url
+                        pagesError = error.message ?: "Failed to load chapter pages"
                     )
                 }
             }
-
-            override fun onError(errorMessage: String?) {
-                _uiState.update {
-                    it.copy(
-                        isLoadingPages = false,
-                        pagesError = errorMessage ?: "Failed to load chapter pages"
-                    )
-                }
-            }
-        })
+        }
     }
 
     fun recordHistory(
@@ -136,7 +201,7 @@ class ReaderViewModel : ViewModel() {
     fun retry(manga: Manga) {
         val url = _uiState.value.currentChapterUrl ?: return
         _uiState.update { it.copy(cfChallengeUrl = null, pagesError = null) }
-        initReader(manga, url)
+        initReader(manga, url, chapterTitle = lastChapterTitle, downloadRepository = lastRepository)
     }
 
     fun toggleControls() {
