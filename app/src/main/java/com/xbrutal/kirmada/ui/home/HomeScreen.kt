@@ -44,7 +44,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.db.AppDatabase
+import com.xbrutal.kirmada.data.db.HistoryEntity
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.data.sync.HistorySyncManager
+import com.xbrutal.kirmada.ui.components.HistoryCardStatus
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -61,12 +64,14 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { MangaRepository(AppDatabase.getInstance(context)) }
+    val syncManager = remember(context) { HistorySyncManager.get(context) }
 
-    LaunchedEffect(Unit) {
-        viewModel.observeHistory(repository)
+    LaunchedEffect(repository, syncManager) {
+        viewModel.observeHistory(repository, syncManager)
     }
 
     val allHistoryRecords by viewModel.historyRecords.collectAsState()
+    val syncingIds by syncManager.syncingIds.collectAsState()
     var recordToDelete by remember { mutableStateOf<HistoryMangaRecord?>(null) }
 
     val filteredRecords = remember(allHistoryRecords, appState.isNsfwEnabled) {
@@ -128,9 +133,14 @@ fun HomeScreen(
                 MangaCard(
                     manga = mostRecentRecord.manga,
                     variant = MangaCardVariant.HERO,
-                    progress = mostRecentRecord.progress,
                     currentChapter = mostRecentRecord.currentChapter,
                     lastReadTime = mostRecentRecord.lastReadTime,
+                    historyStatus = historyCardStatus(
+                        mostRecentRecord,
+                        mostRecentRecord.historyId in syncingIds
+                    ),
+                    chaptersLeft = mostRecentRecord.chaptersLeft,
+                    latestChapterTitle = mostRecentRecord.latestChapterTitle,
                     onClick = { onMangaSelect(mostRecentRecord.manga) },
                     onContinueClick = {
                         if (onContinueReading != null) {
@@ -227,8 +237,10 @@ fun HomeScreen(
                 MangaCard(
                     manga = record.manga,
                     variant = MangaCardVariant.GRID,
-                    progress = record.progress,
                     currentChapter = record.currentChapter,
+                    historyStatus = historyCardStatus(record, record.historyId in syncingIds),
+                    chaptersLeft = record.chaptersLeft,
+                    latestChapterTitle = record.latestChapterTitle,
                     onClick = { onMangaSelect(record.manga) },
                     onLongClick = { recordToDelete = record },
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -260,7 +272,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val mangaId = recordToDelete?.manga?.id
+                        val mangaId = recordToDelete?.historyId
                         if (mangaId != null) {
                             viewModel.deleteHistoryRecord(repository, mangaId)
                         }
@@ -276,5 +288,20 @@ fun HomeScreen(
                 }
             }
         )
+    }
+}
+
+private fun historyCardStatus(
+    record: HistoryMangaRecord,
+    isSyncing: Boolean
+): HistoryCardStatus {
+    if (record.manga.isOFFLINE) return HistoryCardStatus.OFFLINE
+    if (isSyncing) return HistoryCardStatus.SYNCING
+    return when {
+        record.syncStatus == HistoryEntity.SYNC_ERROR -> HistoryCardStatus.ERROR
+        record.syncStatus != HistoryEntity.SYNC_SYNCED -> HistoryCardStatus.NOT_SYNCED
+        record.chaptersLeft == null -> HistoryCardStatus.SYNCED
+        record.chaptersLeft > 0 -> HistoryCardStatus.NEW_CHAPTERS
+        else -> HistoryCardStatus.UP_TO_DATE
     }
 }

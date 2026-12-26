@@ -98,7 +98,7 @@ class DetailsViewModel : ViewModel() {
             manga.chapters?.let { chs ->
                 if (chs.isNotEmpty() && repository != null) {
                     viewModelScope.launch {
-                        repository.updateTotalChapters(manga.id, chs.size)
+                        repository.updateChaptersFromDetails(manga, chs)
                     }
                 }
             }

@@ -13,11 +13,19 @@ class WebKitCookieJar : CookieJar {
         val urlString = url.toString()
         for (cookie in cookies) {
             cookieManager.setCookie(urlString, cookie.toString())
+            if (cookie.name == "cf_clearance") {
+                CloudflareTokenManager.onTokenAcquired(url.host)
+            }
         }
         cookieManager.flush()
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val host = url.host
+        if (CloudflareTokenManager.isTokenExpired(host)) {
+            CloudflareTokenManager.clearTokenForHost(host)
+        }
+
         val urlString = url.toString()
         val cookieString = cookieManager.getCookie(urlString) ?: return emptyList()
 

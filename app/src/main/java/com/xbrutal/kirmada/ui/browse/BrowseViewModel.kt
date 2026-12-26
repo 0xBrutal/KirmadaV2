@@ -11,6 +11,7 @@ import com.xbrutal.kirmada.data.db.toManga
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.utils.ScrapperFactory
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ class BrowseViewModel : ViewModel() {
     val uiState: StateFlow<BrowseUiState> = _uiState.asStateFlow()
 
     private var favoritesJob: Job? = null
+    private var searchJob: Job? = null
 
     private var cachedFilter: String? = null
     private var cachedNsfw: Boolean? = null
@@ -42,10 +44,36 @@ class BrowseViewModel : ViewModel() {
         isNsfwEnabled: Boolean,
         source: MangaSources,
         selectedGenres: Set<MangaGenre> = emptySet(),
-        repository: MangaRepository? = null
+        repository: MangaRepository? = null,
+        debounceMs: Long = 500L
     ) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        fetchScrapperData(activeFilter, isNsfwEnabled, source, query, selectedGenres, forceRefresh = true, repository = repository)
+        searchJob?.cancel()
+
+        if (query.isBlank()) {
+            fetchScrapperData(
+                activeFilter = activeFilter,
+                isNsfwEnabled = isNsfwEnabled,
+                source = source,
+                query = query,
+                selectedGenres = selectedGenres,
+                forceRefresh = true,
+                repository = repository
+            )
+        } else {
+            searchJob = viewModelScope.launch {
+                delay(debounceMs)
+                fetchScrapperData(
+                    activeFilter = activeFilter,
+                    isNsfwEnabled = isNsfwEnabled,
+                    source = source,
+                    query = query,
+                    selectedGenres = selectedGenres,
+                    forceRefresh = true,
+                    repository = repository
+                )
+            }
+        }
     }
 
     fun clearCfChallenge() {
@@ -61,6 +89,7 @@ class BrowseViewModel : ViewModel() {
         forceRefresh: Boolean = false,
         repository: MangaRepository? = null
     ) {
+        searchJob?.cancel()
         val isFavoritesFilter = activeFilter.equals("Favourites", ignoreCase = true) ||
                 activeFilter.equals("Favorites", ignoreCase = true)
 

@@ -26,6 +26,23 @@ interface HistoryDao {
     @Query("UPDATE history SET lastTotalChapters = :totalChapters WHERE mangaId = :mangaId")
     suspend fun updateTotalChapters(mangaId: String, totalChapters: Int)
 
+    @Query(
+        "UPDATE history SET latestChapterNumber = :latestNumber, " +
+            "latestChapterTitle = :latestTitle, chaptersLeft = :chaptersLeft, " +
+            "syncStatus = :syncStatus, lastSyncedAt = :syncedAt WHERE mangaId = :mangaId"
+    )
+    suspend fun updateSyncResult(
+        mangaId: String,
+        latestNumber: Double?,
+        latestTitle: String,
+        chaptersLeft: Int?,
+        syncStatus: String,
+        syncedAt: Long
+    )
+
+    @Query("UPDATE history SET syncStatus = :syncStatus, lastSyncedAt = :syncedAt WHERE mangaId = :mangaId")
+    suspend fun updateSyncStatus(mangaId: String, syncStatus: String, syncedAt: Long)
+
     @Query("DELETE FROM history")
     suspend fun clearAllHistory()
 

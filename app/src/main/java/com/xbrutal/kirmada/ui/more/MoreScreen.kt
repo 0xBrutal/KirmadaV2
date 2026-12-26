@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +80,7 @@ import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.utils.CloudflareTokenManager
 import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
@@ -128,6 +131,7 @@ fun MoreScreen(
     var showReaderModeDialog by remember { mutableStateOf(false) }
     var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
     var cacheSizeStr by remember { mutableStateOf(getFormattedCacheSize(context)) }
+    var downloadConcurrency by remember { mutableIntStateOf(appPreferences.downloadConcurrency) }
 
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -143,9 +147,32 @@ fun MoreScreen(
         if (uri != null) {
             coroutineScope.launch(Dispatchers.IO) {
                 try {
+                    val cursor = context.contentResolver.query(
+                        uri,
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )
+                    var displayName: String? = null
+                    cursor?.use {
+                        if (it.moveToFirst()) {
+                            displayName = it.getString(0)
+                        }
+                    }
+                    if (displayName != null && !displayName.endsWith(".json", ignoreCase = true)) {
+                        try {
+                            android.provider.DocumentsContract.renameDocument(
+                                context.contentResolver,
+                                uri,
+                                "$displayName.json"
+                            )
+                        } catch (_: Exception) {}
+                    }
+
                     val historyList = repository.exportHistorySnapshot()
                     val jsonString = Gson().toJson(historyList)
-                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    context.contentResolver.openOutputStream(uri, "rwt")?.use { outputStream ->
                         outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
                     }
                     withContext(Dispatchers.Main) {
@@ -327,6 +354,24 @@ fun MoreScreen(
                     subtitle = "$cacheSizeStr cached image files • Tap to clean disk space",
                     icon = Icons.Default.Delete,
                     onClick = { showClearCacheDialog = true }
+                )
+
+                val concurrencyOptions = remember { listOf(2, 5, 10, 20) }
+                val currentIndex = concurrencyOptions.indexOf(downloadConcurrency).let { if (it >= 0) it else 1 }
+
+                SettingSliderItem(
+                    title = "Page Download Concurrency",
+                    subtitle = "$downloadConcurrency parallel page request(s)",
+                    icon = Icons.Default.CloudDownload,
+                    value = currentIndex.toFloat(),
+                    valueRange = 0f..3f,
+                    steps = 2,
+                    onValueChange = { newValue ->
+                        val index = kotlin.math.round(newValue).toInt().coerceIn(0, 3)
+                        val selectedVal = concurrencyOptions[index]
+                        downloadConcurrency = selectedVal
+                        appPreferences.downloadConcurrency = selectedVal
+                    }
                 )
 
                 SettingSimpleItem(
@@ -940,9 +985,7 @@ fun MoreScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val cookieManager = CookieManager.getInstance()
-                        cookieManager.removeAllCookies(null)
-                        cookieManager.flush()
+                        CloudflareTokenManager.clearAllTokens()
                         Toast.makeText(context, "Cloudflare clearance reset!", Toast.LENGTH_SHORT).show()
                         showClearCloudflareDialog = false
                     },
@@ -1058,4 +1101,71 @@ fun SettingSimpleItem(
         }
     }
 }
+
+@Composable
+fun SettingSliderItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onValueChange: (Float) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
 

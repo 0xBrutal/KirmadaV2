@@ -30,7 +30,7 @@ public final class DownloadConfig {
     }
 
     public static DownloadConfig defaults() {
-        return new DownloadConfig(2, 4, 2, 2, 600L, 60_000L);
+        return new DownloadConfig(1, 5, 5, 2, 600L, 60_000L);
     }
 
     public int getMaxActiveChapters() {

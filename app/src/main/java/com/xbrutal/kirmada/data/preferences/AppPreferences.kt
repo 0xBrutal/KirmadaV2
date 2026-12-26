@@ -50,6 +50,7 @@ class AppPreferences(context: Context) {
         private const val KEY_STARTUP_TAB = "key_startup_tab"
         private const val KEY_KEEP_SCREEN_ON = "key_keep_screen_on"
         private const val KEY_AUTO_CHECK_UPDATES = "key_auto_check_updates"
+        private const val KEY_DOWNLOAD_CONCURRENCY = "key_download_concurrency"
     }
 
     var isIncognito: Boolean
@@ -167,5 +168,9 @@ class AppPreferences(context: Context) {
     var isAutoCheckUpdatesEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
         set(value) = prefs.edit { putBoolean(KEY_AUTO_CHECK_UPDATES, value) }
+
+    var downloadConcurrency: Int
+        get() = prefs.getInt(KEY_DOWNLOAD_CONCURRENCY, 5)
+        set(value) = prefs.edit { putInt(KEY_DOWNLOAD_CONCURRENCY, value.coerceIn(1, 20)) }
 }
 

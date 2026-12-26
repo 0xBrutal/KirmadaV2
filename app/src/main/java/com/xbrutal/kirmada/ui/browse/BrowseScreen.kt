@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Clear
@@ -165,6 +168,20 @@ fun BrowseScreen(
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            viewModel.fetchScrapperData(
+                                activeFilter = appState.activeFilter,
+                                isNsfwEnabled = appState.isNsfwEnabled,
+                                source = appState.selectedSource,
+                                query = uiState.searchQuery,
+                                selectedGenres = appState.selectedGenresSet,
+                                forceRefresh = true,
+                                repository = repository
+                            )
+                        }
+                    ),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 )
