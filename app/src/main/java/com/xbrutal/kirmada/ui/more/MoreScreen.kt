@@ -80,6 +80,7 @@ import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
 import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.utils.CloudflareTokenManager
 import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
 import com.xbrutal.kirmada.utils.UpdateManager
@@ -984,9 +985,7 @@ fun MoreScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val cookieManager = CookieManager.getInstance()
-                        cookieManager.removeAllCookies(null)
-                        cookieManager.flush()
+                        CloudflareTokenManager.clearAllTokens()
                         Toast.makeText(context, "Cloudflare clearance reset!", Toast.LENGTH_SHORT).show()
                         showClearCloudflareDialog = false
                     },

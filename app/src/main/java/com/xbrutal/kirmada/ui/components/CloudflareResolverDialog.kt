@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xbrutal.core.Utils.Client
+import com.xbrutal.kirmada.utils.CloudflareTokenManager
 import kotlinx.coroutines.delay
 import java.net.URL
 
@@ -83,6 +84,8 @@ fun CloudflareResolverDialog(
         if (combined.contains("cf_clearance=")) {
             isSolvedTriggered = true
             cookieManager.flush()
+            CloudflareTokenManager.onTokenAcquired(targetUrl)
+            CloudflareTokenManager.onTokenAcquired(resolvedUrl)
             onSolved()
             onDismiss()
         }
@@ -90,10 +93,8 @@ fun CloudflareResolverDialog(
 
     // Purge stale clearance cookies for target domain on dialog launch
     LaunchedEffect(resolvedUrl) {
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setCookie(resolvedUrl, "cf_clearance=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
-        cookieManager.setCookie(targetUrl, "cf_clearance=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
-        cookieManager.flush()
+        CloudflareTokenManager.clearTokenForHost(targetUrl)
+        CloudflareTokenManager.clearTokenForHost(resolvedUrl)
     }
 
     // Active polling loop while waiting for fresh challenge clearance
