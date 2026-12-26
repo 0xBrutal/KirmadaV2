@@ -11,6 +11,7 @@ import com.xbrutal.core.Download.DownloadState
 import com.xbrutal.core.Manga.Manga
 import com.xbrutal.core.Manga.MangaChapter
 import com.xbrutal.kirmada.data.db.DownloadChapterEntity
+import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -104,11 +105,20 @@ class DownloadCoordinator private constructor(context: Context) {
                 existing
             } else {
                 created = true
+                val concurrency = AppPreferences(appContext).downloadConcurrency
+                val config = DownloadConfig(
+                    1,
+                    concurrency,
+                    concurrency,
+                    2,
+                    600L,
+                    60_000L
+                )
                 DownloadEngine(
                     MangaDownloadResolver(repository),
                     repository.store,
                     engineListener,
-                    DownloadConfig.defaults()
+                    config
                 ).also { engine = it }
             }
         }

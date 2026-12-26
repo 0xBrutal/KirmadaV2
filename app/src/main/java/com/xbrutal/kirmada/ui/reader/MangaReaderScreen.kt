@@ -313,19 +313,8 @@ fun MangaReaderScreen(
         }
     }
 
-    // Current discrete page index to prevent continuous sub-pixel DB write triggers during scroll
-    val currentDiscretePage by remember(pagerState, webtoonListState, uiState.readerMode) {
-        derivedStateOf {
-            if (uiState.readerMode == ReaderMode.WEBTOON_VERTICAL) {
-                webtoonListState.firstVisibleItemIndex
-            } else {
-                pagerState.currentPage
-            }
-        }
-    }
-
-    // Auto-record history in Room database on discrete page changes (skips continuous sub-pixel scroll floats and Incognito mode)
-    LaunchedEffect(activeChapterTitle, activeChapterUrl, currentDiscretePage, isIncognito, uiState.isLoadingPages) {
+    // Auto-record history in Room database on chapter load (skips Incognito mode)
+    LaunchedEffect(activeChapterTitle, activeChapterUrl, isIncognito, uiState.isLoadingPages) {
         if (activeChapterTitle.isNotBlank() && activeChapterUrl.isNotBlank() && !uiState.isLoadingPages) {
             viewModel.recordHistory(
                 repository = repository,

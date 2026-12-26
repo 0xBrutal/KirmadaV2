@@ -8,7 +8,7 @@ import com.xbrutal.kirmada.data.db.toFavoriteEntity
 import com.xbrutal.kirmada.utils.ChapterUtils
 import kotlinx.coroutines.flow.Flow
 
-class MangaRepository(private val database: AppDatabase) {
+class MangaRepository(database: AppDatabase) {
 
     private val favoriteDao = database.favoriteDao()
     private val historyDao = database.historyDao()

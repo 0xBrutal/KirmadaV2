@@ -58,6 +58,7 @@ public final class DownloadEngine {
     private final LinkedHashMap<String, Entry> jobs = new LinkedHashMap<>();
     private final Map<String, Set<Call>> activeCalls = new ConcurrentHashMap<>();
     private final Map<String, Semaphore> hostPermits = new ConcurrentHashMap<>();
+    private final Semaphore pageDownloadSemaphore;
     private final ExecutorService chapterPool;
     private final ExecutorService pagePool;
     private final ExecutorService notifier;
@@ -88,8 +89,9 @@ public final class DownloadEngine {
         this.listener = listener;
         this.config = config == null ? DownloadConfig.defaults() : config;
         this.httpClient = Client.getHttpClient();
+        this.pageDownloadSemaphore = new Semaphore(1);
         this.chapterPool = Executors.newFixedThreadPool(
-                this.config.getMaxActiveChapters(), namedThreads("download-chapter"));
+                Math.max(2, this.config.getMaxActiveChapters()), namedThreads("download-chapter"));
         this.pagePool = Executors.newFixedThreadPool(
                 this.config.getMaxTransfers(), namedThreads("download-page"));
         this.notifier = Executors.newSingleThreadExecutor(namedThreads("download-events"));
@@ -269,8 +271,9 @@ public final class DownloadEngine {
             if (shutdown) return;
             int active = 0;
             for (Entry entry : jobs.values()) if (entry.active) active++;
+            int maxAllowedActive = Math.max(2, config.getMaxActiveChapters());
             for (Entry entry : jobs.values()) {
-                if (active >= config.getMaxActiveChapters()) break;
+                if (active >= maxAllowedActive) break;
                 if (entry.active || entry.job.getState() != DownloadState.QUEUED) continue;
                 entry.active = true;
                 int generation = ++entry.generation;
@@ -311,71 +314,98 @@ public final class DownloadEngine {
                 job.setBytes(directoryBytes(store.getJobDir(jobId)));
                 job.setError(null);
                 job.setChallengeUrl(null);
-                job.setState(DownloadState.DOWNLOADING);
             }
             notifyJob(job);
+            dispatch();
 
-            PageRun run = new PageRun();
-            List<Future<?>> futures = new ArrayList<>();
-            for (int position = 0; position < units.size(); position++) {
-                final int pageNumber = position + 1;
-                final DownloadUnit unit = units.get(position);
-                if (store.hasPage(jobId, pageNumber)) continue;
-                futures.add(pagePool.submit(() -> {
-                    if (run.failure.get() != null || !isCurrent(entry, generation)) return;
-                    try {
-                        downloadPage(entry, generation, job, unit, pageNumber, run);
-                    } catch (DownloadException error) {
-                        if (isCurrent(entry, generation)) {
-                            if (run.failure.compareAndSet(null, error)) {
-                                cancelCalls(jobId);
-                            }
-                        }
-                    } catch (Throwable error) {
-                        if (isCurrent(entry, generation)) {
-                            DownloadException wrapped = new DownloadException(
-                                    DownloadException.Type.UNKNOWN,
-                                    error.getMessage() == null ? "Page download failed" : error.getMessage(),
-                                    error);
-                            if (run.failure.compareAndSet(null, wrapped)) cancelCalls(jobId);
-                        }
-                    }
-                }));
-            }
-
-            for (Future<?> future : futures) {
+            boolean acquired = false;
+            while (!shutdown && isCurrent(entry, generation)) {
                 try {
-                    future.get();
-                } catch (InterruptedException interrupted) {
+                    if (pageDownloadSemaphore.tryAcquire(200, TimeUnit.MILLISECONDS)) {
+                        acquired = true;
+                        break;
+                    }
+                } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    if (isCurrent(entry, generation)) {
-                        throw new DownloadException(DownloadException.Type.UNKNOWN, "Download interrupted", interrupted);
-                    }
-                    return;
-                } catch (ExecutionException execution) {
-                    if (isCurrent(entry, generation) && run.failure.get() == null) {
-                        Throwable cause = execution.getCause() == null ? execution : execution.getCause();
-                        throw new DownloadException(DownloadException.Type.UNKNOWN,
-                                cause.getMessage() == null ? "Page download failed" : cause.getMessage(), cause);
-                    }
+                    break;
                 }
             }
-
-            if (!isCurrent(entry, generation)) return;
-            if (run.failure.get() != null) throw run.failure.get();
-
-            int complete = store.countPages(jobId);
-            if (complete < units.size()) {
-                throw new DownloadException(DownloadException.Type.STORAGE,
-                        "Only " + complete + " of " + units.size() + " pages were saved");
+            if (!acquired || !isCurrent(entry, generation)) {
+                if (acquired) pageDownloadSemaphore.release();
+                return;
             }
-            synchronized (lock) {
-                if (!isCurrentLocked(entry, generation)) return;
-                job.setPagesDone(units.size());
-                job.setBytes(directoryBytes(store.getJobDir(jobId)));
-                job.setState(DownloadState.COMPLETED);
+
+            try {
+                synchronized (lock) {
+                    if (!isCurrentLocked(entry, generation)) return;
+                    job.setState(DownloadState.DOWNLOADING);
+                }
+                notifyJob(job);
+
+                PageRun run = new PageRun();
+                List<Future<?>> futures = new ArrayList<>();
+                for (int position = 0; position < units.size(); position++) {
+                    final int pageNumber = position + 1;
+                    final DownloadUnit unit = units.get(position);
+                    if (store.hasPage(jobId, pageNumber)) continue;
+                    futures.add(pagePool.submit(() -> {
+                        if (run.failure.get() != null || !isCurrent(entry, generation)) return;
+                        try {
+                            downloadPage(entry, generation, job, unit, pageNumber, run);
+                        } catch (DownloadException error) {
+                            if (isCurrent(entry, generation)) {
+                                if (run.failure.compareAndSet(null, error)) {
+                                    cancelCalls(jobId);
+                                }
+                            }
+                        } catch (Throwable error) {
+                            if (isCurrent(entry, generation)) {
+                                DownloadException wrapped = new DownloadException(
+                                        DownloadException.Type.UNKNOWN,
+                                        error.getMessage() == null ? "Page download failed" : error.getMessage(),
+                                        error);
+                                if (run.failure.compareAndSet(null, wrapped)) cancelCalls(jobId);
+                            }
+                        }
+                    }));
+                }
+
+                for (Future<?> future : futures) {
+                    try {
+                        future.get();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        if (isCurrent(entry, generation)) {
+                            throw new DownloadException(DownloadException.Type.UNKNOWN, "Download interrupted", interrupted);
+                        }
+                        return;
+                    } catch (ExecutionException execution) {
+                        if (isCurrent(entry, generation) && run.failure.get() == null) {
+                            Throwable cause = execution.getCause() == null ? execution : execution.getCause();
+                            throw new DownloadException(DownloadException.Type.UNKNOWN,
+                                    cause.getMessage() == null ? "Page download failed" : cause.getMessage(), cause);
+                        }
+                    }
+                }
+
+                if (!isCurrent(entry, generation)) return;
+                if (run.failure.get() != null) throw run.failure.get();
+
+                int complete = store.countPages(jobId);
+                if (complete < units.size()) {
+                    throw new DownloadException(DownloadException.Type.STORAGE,
+                            "Only " + complete + " of " + units.size() + " pages were saved");
+                }
+                synchronized (lock) {
+                    if (!isCurrentLocked(entry, generation)) return;
+                    job.setPagesDone(units.size());
+                    job.setBytes(directoryBytes(store.getJobDir(jobId)));
+                    job.setState(DownloadState.COMPLETED);
+                }
+                notifyJob(job);
+            } finally {
+                pageDownloadSemaphore.release();
             }
-            notifyJob(job);
         } catch (DownloadException error) {
             failIfCurrent(entry, generation, error);
         } catch (Throwable error) {
