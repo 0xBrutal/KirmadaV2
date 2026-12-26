@@ -23,8 +23,21 @@ data class HistoryEntity(
     val lastTotalChapters: Int = 0,
     val lastReadChapterTitle: String = "",
     val lastReadChapterUrl: String = "",
-    val progress: Float = 0f
-)
+    val progress: Float = 0f,
+    // Chapter tracking / sync fields
+    val lastReadChapterNumber: Double? = null,
+    val latestChapterNumber: Double? = null,
+    val latestChapterTitle: String = "",
+    val chaptersLeft: Int? = null,
+    val syncStatus: String = SYNC_UNSYNCED,
+    val lastSyncedAt: Long? = null
+) {
+    companion object {
+        const val SYNC_UNSYNCED = "UNSYNCED"
+        const val SYNC_SYNCED = "SYNCED"
+        const val SYNC_ERROR = "ERROR"
+    }
+}
 
 fun HistoryEntity.toManga(): Manga {
     val sourceEnum = try {

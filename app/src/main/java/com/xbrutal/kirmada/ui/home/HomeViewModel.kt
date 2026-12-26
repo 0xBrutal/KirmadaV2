@@ -3,8 +3,11 @@ package com.xbrutal.kirmada.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xbrutal.core.Manga.Manga
+import com.xbrutal.kirmada.data.db.HistoryEntity
 import com.xbrutal.kirmada.data.db.toManga
 import com.xbrutal.kirmada.data.repository.MangaRepository
+import com.xbrutal.kirmada.data.sync.HistorySyncManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,10 +18,13 @@ import java.util.Date
 import java.util.Locale
 
 data class HistoryMangaRecord(
+    val historyId: String,
     val manga: Manga,
     val currentChapter: String,
     val lastReadChapterUrl: String,
-    val progress: Float, // 0.0 to 1.0
+    val chaptersLeft: Int?,
+    val latestChapterTitle: String,
+    val syncStatus: String,
     val lastReadTime: String,
     val dateCategory: String
 )
@@ -27,22 +33,29 @@ class HomeViewModel : ViewModel() {
     private val _historyRecords = MutableStateFlow<List<HistoryMangaRecord>>(emptyList())
     val historyRecords: StateFlow<List<HistoryMangaRecord>> = _historyRecords.asStateFlow()
 
-    fun observeHistory(repository: MangaRepository) {
-        viewModelScope.launch {
+    private var historyJob: Job? = null
+
+    fun observeHistory(repository: MangaRepository, syncManager: HistorySyncManager? = null) {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             repository.allHistory.collect { historyEntities ->
                 val records = historyEntities.map { entity ->
                     val manga = entity.toManga()
                     val (timeStr, category) = formatTimeAndCategory(entity.lastReadTime)
                     HistoryMangaRecord(
+                        historyId = entity.mangaId,
                         manga = manga,
                         currentChapter = entity.lastReadChapterTitle.ifEmpty { "Ch. 1" },
                         lastReadChapterUrl = entity.lastReadChapterUrl,
-                        progress = entity.progress,
+                        chaptersLeft = entity.chaptersLeft,
+                        latestChapterTitle = entity.latestChapterTitle,
+                        syncStatus = entity.syncStatus,
                         lastReadTime = timeStr,
                         dateCategory = category
                     )
                 }
                 _historyRecords.value = records
+                syncManager?.scheduleEligible(historyEntities)
             }
         }
     }

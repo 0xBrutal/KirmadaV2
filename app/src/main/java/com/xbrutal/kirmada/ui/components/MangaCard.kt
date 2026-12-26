@@ -1,6 +1,7 @@
 package com.xbrutal.kirmada.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,17 +19,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -38,7 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,16 +56,66 @@ enum class MangaCardVariant {
     COMPACT
 }
 
+enum class HistoryCardStatus {
+    NOT_SYNCED,
+    SYNCING,
+    UP_TO_DATE,
+    NEW_CHAPTERS,
+    ERROR,
+    OFFLINE,
+    SYNCED
+}
+
+private val HistoryBlue = Color(0xFF3278E6)
+private val HistoryGreen = Color(0xFF2E9E5B)
+private val HistoryRed = Color(0xFFE5484D)
+private val HistoryGrey = Color(0xFF9AA0A6)
+
+private fun historyStatusColor(status: HistoryCardStatus): Color = when (status) {
+    HistoryCardStatus.NEW_CHAPTERS -> HistoryBlue
+    HistoryCardStatus.UP_TO_DATE -> HistoryGreen
+    HistoryCardStatus.ERROR -> HistoryRed
+    HistoryCardStatus.NOT_SYNCED,
+    HistoryCardStatus.SYNCING,
+    HistoryCardStatus.OFFLINE,
+    HistoryCardStatus.SYNCED -> HistoryGrey
+}
+
+private fun historyStatusLabel(status: HistoryCardStatus, chaptersLeft: Int?): String = when (status) {
+    HistoryCardStatus.NEW_CHAPTERS -> {
+        val count = chaptersLeft ?: 0
+        if (count == 1) "1 chapter left" else "$count chapters left"
+    }
+    HistoryCardStatus.UP_TO_DATE -> "Up to date"
+    HistoryCardStatus.SYNCING -> "Checking for new chapters…"
+    HistoryCardStatus.ERROR -> "Sync failed"
+    HistoryCardStatus.OFFLINE -> "Offline"
+    HistoryCardStatus.NOT_SYNCED -> "Not synced yet"
+    HistoryCardStatus.SYNCED -> "Synced"
+}
+
+private fun historyStatusIcon(status: HistoryCardStatus): ImageVector = when (status) {
+    HistoryCardStatus.NEW_CHAPTERS -> Icons.Default.PlayArrow
+    HistoryCardStatus.UP_TO_DATE -> Icons.Default.Check
+    HistoryCardStatus.ERROR -> Icons.Default.Warning
+    HistoryCardStatus.OFFLINE -> Icons.Default.DownloadForOffline
+    HistoryCardStatus.NOT_SYNCED,
+    HistoryCardStatus.SYNCING,
+    HistoryCardStatus.SYNCED -> Icons.Default.Sync
+}
+
 @Composable
 fun MangaCard(
     modifier: Modifier = Modifier,
     manga: Manga,
     variant: MangaCardVariant = MangaCardVariant.GRID,
-    progress: Float = 0f,
     currentChapter: String = "",
     lastReadTime: String = "",
     downloadedChapterCount: Int = 0,
     downloadedSizeMB: Float = 0f,
+    historyStatus: HistoryCardStatus? = null,
+    chaptersLeft: Int? = null,
+    latestChapterTitle: String = "",
     onClick: () -> Unit,
     onContinueClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
@@ -71,9 +124,11 @@ fun MangaCard(
         MangaCardVariant.HERO -> {
             HeroMangaCard(
                 manga = manga,
-                progress = progress,
                 currentChapter = currentChapter,
                 lastReadTime = lastReadTime,
+                historyStatus = historyStatus,
+                chaptersLeft = chaptersLeft,
+                latestChapterTitle = latestChapterTitle,
                 onClick = onClick,
                 onContinueClick = onContinueClick,
                 onLongClick = onLongClick,
@@ -83,8 +138,9 @@ fun MangaCard(
         MangaCardVariant.GRID -> {
             GridMangaCard(
                 manga = manga,
-                progress = progress,
                 currentChapter = currentChapter,
+                historyStatus = historyStatus,
+                chaptersLeft = chaptersLeft,
                 onClick = onClick,
                 onLongClick = onLongClick,
                 modifier = modifier
@@ -107,9 +163,11 @@ fun MangaCard(
 private fun HeroMangaCard(
     modifier: Modifier = Modifier,
     manga: Manga,
-    progress: Float,
     currentChapter: String,
     lastReadTime: String,
+    historyStatus: HistoryCardStatus?,
+    chaptersLeft: Int?,
+    latestChapterTitle: String,
     onClick: () -> Unit,
     onContinueClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
@@ -127,10 +185,17 @@ private fun HeroMangaCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     }
+    val shape = RoundedCornerShape(20.dp)
+    val statusColor = historyStatus?.let { historyStatusColor(it) }
+    val borderedModifier = if (statusColor != null) {
+        cardModifier.border(2.dp, statusColor, shape)
+    } else {
+        cardModifier
+    }
 
     Card(
-        modifier = cardModifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = borderedModifier,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
@@ -145,7 +210,7 @@ private fun HeroMangaCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(80.dp, 110.dp)
+                        .size(84.dp, 124.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
@@ -172,7 +237,7 @@ private fun HeroMangaCard(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(110.dp),
+                        .height(124.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
@@ -221,40 +286,52 @@ private fun HeroMangaCard(
                             Text(
                                 text = if (lastReadTime.isNotEmpty()) "$currentChapter • $lastReadTime" else currentChapter,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // Progress Section
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Progress",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${(progress * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    if (historyStatus != null) {
+                        val color = historyStatusColor(historyStatus)
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (historyStatus == HistoryCardStatus.SYNCING) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(15.dp),
+                                        color = color,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = historyStatusIcon(historyStatus),
+                                        contentDescription = historyStatusLabel(historyStatus, chaptersLeft),
+                                        tint = color,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = historyStatusLabel(historyStatus, chaptersLeft),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = color,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (historyStatus == HistoryCardStatus.NEW_CHAPTERS && latestChapterTitle.isNotBlank()) {
+                                Text(
+                                    text = "Latest: $latestChapterTitle",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 22.dp)
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            strokeCap = StrokeCap.Round
-                        )
                     }
                 }
             }
@@ -290,8 +367,9 @@ private fun HeroMangaCard(
 private fun GridMangaCard(
     modifier: Modifier = Modifier,
     manga: Manga,
-    progress: Float,
     currentChapter: String,
+    historyStatus: HistoryCardStatus?,
+    chaptersLeft: Int?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
 ) {
@@ -307,10 +385,17 @@ private fun GridMangaCard(
             .fillMaxWidth()
             .clickable { onClick() }
     }
+    val shape = RoundedCornerShape(16.dp)
+    val statusColor = historyStatus?.let { historyStatusColor(it) }
+    val borderedModifier = if (statusColor != null) {
+        cardModifier.border(2.dp, statusColor, shape)
+    } else {
+        cardModifier
+    }
 
     Card(
-        modifier = cardModifier,
-        shape = RoundedCornerShape(16.dp),
+        modifier = borderedModifier,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -343,39 +428,40 @@ private fun GridMangaCard(
                     )
                 }
 
-                // Circular Progress Badge (If progress > 0)
-                if (progress > 0f) {
+                // Sync status badge for history cards
+                if (historyStatus != null) {
+                    val color = historyStatusColor(historyStatus)
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(36.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                        tonalElevation = 4.dp
+                            .padding(6.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = color,
+                        contentColor = Color.White,
+                        shadowElevation = 2.dp
                     ) {
                         Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.size(30.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                strokeCap = StrokeCap.Round,
-                                strokeWidth = 3.dp
-                            )
-                            Text(
-                                text = "${(progress * 100).toInt()}%",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (historyStatus == HistoryCardStatus.SYNCING) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = historyStatusIcon(historyStatus),
+                                    contentDescription = historyStatusLabel(historyStatus, chaptersLeft),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 } else if (manga.rating > 0f) {
-                    // Rating Badge if no progress
+                    // Rating Badge
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -456,10 +542,40 @@ private fun GridMangaCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            if (historyStatus != null) {
+                val color = historyStatusColor(historyStatus)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (historyStatus == HistoryCardStatus.SYNCING) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(11.dp),
+                            color = color,
+                            strokeWidth = 1.5.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = historyStatusIcon(historyStatus),
+                            contentDescription = null,
+                            tint = color,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = historyStatusLabel(historyStatus, chaptersLeft),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
+                    .padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
