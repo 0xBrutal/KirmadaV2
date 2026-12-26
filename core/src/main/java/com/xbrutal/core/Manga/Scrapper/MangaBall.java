@@ -51,7 +51,9 @@ public class MangaBall implements BaseScrapper{
 
                     String id = item.get("id").getAsString();
                     String title = item.get("name").getAsString();
-                    String coverUrl = "https://bulbasaur.poke-black-and-white.net/covers/" + item.get("image").getAsJsonObject().get("cover").getAsJsonObject().get("path").getAsString();
+                    JsonObject image = item.get("image").getAsJsonObject();
+                    String coverText = image.has("cover") ? image.get("cover").getAsJsonObject().get("path").getAsString() : "NONE";
+                    String coverUrl = "https://bulbasaur.poke-black-and-white.net/covers/" + coverText;
                     String itemUrl = baseUrl + "/title_detail/" + id;
 
                     Manga manga = new Manga(id, title, itemUrl, coverUrl, MangaSources.MANGABALL);
