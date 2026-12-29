@@ -137,8 +137,17 @@ fun FloatingReaderControls(
             ) {
                 // Requirement #5: Optimized Smooth Page Slider (Zero steps tick overhead & gesture dragging state)
                 if (totalPages > 1 && readerMode != ReaderMode.NOVEL_TEXT) {
-                    var localSliderValue by remember(currentPage) { mutableFloatStateOf(currentPage.toFloat()) }
-                    var isDragging by remember { mutableStateOf(false) }
+                    var localSliderValue by remember(currentChapter, totalPages) {
+                        mutableFloatStateOf(currentPage.coerceIn(1, totalPages).toFloat())
+                    }
+                    var isDragging by remember(currentChapter) { mutableStateOf(false) }
+
+                    androidx.compose.runtime.LaunchedEffect(currentPage, isDragging, currentChapter, totalPages) {
+                        if (!isDragging) {
+                            localSliderValue = currentPage.coerceIn(1, totalPages).toFloat()
+                        }
+                    }
+
                     val displayPage = if (isDragging) localSliderValue.toInt().coerceIn(1, totalPages) else currentPage
 
                     Surface(
@@ -171,8 +180,8 @@ fun FloatingReaderControls(
                                 },
                                 onValueChangeFinished = {
                                     isDragging = false
-                                    val targetPageIdx = localSliderValue.toInt().coerceIn(1, totalPages) - 1
-                                    onPageChange(targetPageIdx)
+                                    val targetPage = localSliderValue.toInt().coerceIn(1, totalPages)
+                                    onPageChange(targetPage)
                                 },
                                 valueRange = 1f..totalPages.toFloat(),
                                 steps = 0,

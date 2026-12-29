@@ -592,19 +592,30 @@ fun MangaReaderScreen(
             trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         )
 
+        val currentPageDisplay by remember(uiState.readerMode, pageCount) {
+            derivedStateOf {
+                when (uiState.readerMode) {
+                    ReaderMode.WEBTOON_VERTICAL -> (webtoonListState.firstVisibleItemIndex + 1).coerceIn(1, pageCount)
+                    else -> (pagerState.currentPage + 1).coerceIn(1, pageCount)
+                }
+            }
+        }
+
         FloatingReaderControls(
             visible = uiState.showControls,
             title = manga.title,
             currentChapter = activeChapterDisplay,
-            currentPage = pagerState.currentPage + 1,
+            currentPage = currentPageDisplay,
             totalPages = pageCount,
             readerMode = uiState.readerMode,
             onPageChange = { targetPage ->
                 val idx = (targetPage - 1).coerceIn(0, pageCount - 1)
                 coroutineScope.launch {
-                    pagerState.animateScrollToPage(idx)
                     if (uiState.readerMode == ReaderMode.WEBTOON_VERTICAL) {
-                        webtoonListState.animateScrollToItem(idx)
+                        webtoonListState.scrollToItem(idx)
+                        pagerState.scrollToPage(idx)
+                    } else {
+                        pagerState.animateScrollToPage(idx)
                     }
                 }
             },
