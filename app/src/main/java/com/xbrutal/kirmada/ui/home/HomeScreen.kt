@@ -18,11 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,6 +78,7 @@ fun HomeScreen(
 
     val allHistoryRecords by viewModel.historyRecords.collectAsState()
     val syncingIds by syncManager.syncingIds.collectAsState()
+    val syncProgress by syncManager.syncProgress.collectAsState()
     var recordToDelete by remember { mutableStateOf<HistoryMangaRecord?>(null) }
 
     val filteredRecords = remember(allHistoryRecords, appState.isNsfwEnabled) {
@@ -81,6 +88,10 @@ fun HomeScreen(
             allHistoryRecords.filter { !it.manga.isNSFW }
         }
     }
+
+    val totalSyncableCount = filteredRecords.count { !it.manga.isOFFLINE }
+    val syncedRecordsCount = filteredRecords.count { !it.manga.isOFFLINE && it.syncStatus == HistoryEntity.SYNC_SYNCED && it.historyId !in syncingIds }
+    val isSyncing = syncProgress.isSyncing || syncingIds.isNotEmpty()
 
     val mostRecentRecord = filteredRecords.firstOrNull()
     val otherRecords = filteredRecords.drop(1)
@@ -175,6 +186,23 @@ fun HomeScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 6.dp)
+                )
+            }
+        }
+
+        // History Sync Progress Bar Card
+        if (totalSyncableCount > 0) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                HistorySyncCard(
+                    isSyncing = isSyncing,
+                    syncedCount = if (isSyncing && syncProgress.totalCount > 0) syncProgress.syncedCount else syncedRecordsCount,
+                    totalCount = if (isSyncing && syncProgress.totalCount > 0) syncProgress.totalCount else totalSyncableCount,
+                    progressFraction = if (isSyncing && syncProgress.totalCount > 0) {
+                        syncProgress.progressFraction
+                    } else if (totalSyncableCount > 0) {
+                        (syncedRecordsCount.toFloat() / totalSyncableCount).coerceIn(0f, 1f)
+                    } else 1f,
+                    onForceSync = { viewModel.forceSync(repository, syncManager) }
                 )
             }
         }
@@ -303,5 +331,98 @@ private fun historyCardStatus(
         record.chaptersLeft == null -> HistoryCardStatus.SYNCED
         record.chaptersLeft > 0 -> HistoryCardStatus.NEW_CHAPTERS
         else -> HistoryCardStatus.UP_TO_DATE
+    }
+}
+
+@Composable
+private fun HistorySyncCard(
+    isSyncing: Boolean,
+    syncedCount: Int,
+    totalCount: Int,
+    progressFraction: Float,
+    onForceSync: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Sync,
+                            contentDescription = "Sync",
+                            tint = if (syncedCount == totalCount && totalCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = if (isSyncing) "Syncing History..." else if (syncedCount == totalCount && totalCount > 0) "History Synced" else "Sync Progress",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "$syncedCount / $totalCount synced",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    IconButton(
+                        onClick = onForceSync,
+                        enabled = !isSyncing,
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Sync Now",
+                            tint = if (!isSyncing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LinearProgressIndicator(
+                progress = { progressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = if (isSyncing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            )
+        }
     }
 }

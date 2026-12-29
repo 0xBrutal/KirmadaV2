@@ -66,6 +66,13 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    fun forceSync(repository: MangaRepository, syncManager: HistorySyncManager) {
+        viewModelScope.launch {
+            val entities = repository.exportHistorySnapshot()
+            syncManager.forceSyncAll(entities)
+        }
+    }
+
     private fun formatTimeAndCategory(timestamp: Long): Pair<String, String> {
         val now = System.currentTimeMillis()
         val diffMs = now - timestamp

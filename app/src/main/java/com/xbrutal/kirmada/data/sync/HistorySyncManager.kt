@@ -24,7 +24,17 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
+
+data class HistorySyncProgress(
+    val isSyncing: Boolean = false,
+    val syncedCount: Int = 0,
+    val totalCount: Int = 0
+) {
+    val progressFraction: Float
+        get() = if (totalCount > 0) (syncedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
+}
 
 /**
  * Process-wide history chapter checker. It only syncs online entries that are
@@ -41,9 +51,25 @@ class HistorySyncManager private constructor(context: Context) {
     private val _syncingIds = MutableStateFlow<Set<String>>(emptySet())
     val syncingIds: StateFlow<Set<String>> = _syncingIds.asStateFlow()
 
+    private val _syncProgress = MutableStateFlow(HistorySyncProgress())
+    val syncProgress: StateFlow<HistorySyncProgress> = _syncProgress.asStateFlow()
+
+    private val sessionTotalCount = AtomicInteger(0)
+    private val sessionSyncedCount = AtomicInteger(0)
+
     fun syncOnAppStart() {
         scope.launch {
             scheduleEligible(repository.exportHistorySnapshot())
+        }
+    }
+
+    fun forceSyncAll(entities: List<HistoryEntity>) {
+        scope.launch {
+            entities.forEach { entity ->
+                if (!entity.isOFFLINE) {
+                    enqueue(entity.mangaId)
+                }
+            }
         }
     }
 
@@ -70,7 +96,24 @@ class HistorySyncManager private constructor(context: Context) {
     }
 
     private fun enqueue(mangaId: String) {
+        val isFirstInBatch = activeIds.isEmpty()
         if (!activeIds.add(mangaId)) return
+
+        if (isFirstInBatch) {
+            sessionSyncedCount.set(0)
+            sessionTotalCount.set(1)
+        } else {
+            sessionTotalCount.incrementAndGet()
+        }
+
+        _syncProgress.update {
+            HistorySyncProgress(
+                isSyncing = true,
+                syncedCount = sessionSyncedCount.get(),
+                totalCount = sessionTotalCount.get()
+            )
+        }
+
         scope.launch {
             try {
                 semaphore.withPermit {
@@ -83,6 +126,15 @@ class HistorySyncManager private constructor(context: Context) {
                 }
             } finally {
                 activeIds.remove(mangaId)
+                val synced = sessionSyncedCount.incrementAndGet()
+                val isStillSyncing = activeIds.isNotEmpty()
+                _syncProgress.update {
+                    HistorySyncProgress(
+                        isSyncing = isStillSyncing,
+                        syncedCount = synced,
+                        totalCount = sessionTotalCount.get()
+                    )
+                }
             }
         }
     }
