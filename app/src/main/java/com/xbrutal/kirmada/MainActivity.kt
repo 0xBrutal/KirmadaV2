@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
             val appState = rememberAppState()
             KirmadaTheme(
                 themeMode = appState.themeMode,
+                colorTheme = appState.appColorTheme,
                 dynamicColor = appState.isDynamicColorEnabled,
                 oledPureBlack = appState.isOledPureBlackEnabled
             ) {

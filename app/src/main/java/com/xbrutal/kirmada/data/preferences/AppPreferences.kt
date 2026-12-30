@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Utils.DNSOptions
-import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.ContentMode
 
 enum class ReadingDirection {
@@ -17,6 +16,19 @@ enum class AppThemeMode {
     SYSTEM,
     DARK,
     LIGHT
+}
+
+enum class AppColorTheme(val label: String) {
+    DYNAMIC("Dynamic (Monet)"),
+    PURPLE("Kirmada Purple"),
+    BLUE("Ocean Sapphire"),
+    GREEN("Forest Emerald"),
+    RED("Crimson Rose"),
+    ORANGE("Sunset Amber"),
+    TEAL("Midnight Cyan"),
+    PINK("Sakura Pink"),
+    AMBER("Golden Sun"),
+    KIRMADA("Kirmada Ember") // secret: unlocked by tapping the version 7 times in About
 }
 
 enum class ReaderOrientation {
@@ -41,9 +53,9 @@ class AppPreferences(context: Context) {
         private const val KEY_SOURCE = "key_source"
         private const val KEY_DNS_OPTION = "key_dns_option"
         private const val KEY_READING_DIRECTION = "key_reading_direction"
-        private const val KEY_DEFAULT_READER_MODE = "key_default_reader_mode"
         private const val KEY_PRIVACY_MODE = "key_privacy_mode"
         private const val KEY_THEME_MODE = "key_theme_mode"
+        private const val KEY_COLOR_THEME = "key_color_theme"
         private const val KEY_DYNAMIC_COLOR = "key_dynamic_color"
         private const val KEY_OLED_PURE_BLACK = "key_oled_pure_black"
         private const val KEY_READER_ORIENTATION = "key_reader_orientation"
@@ -51,6 +63,7 @@ class AppPreferences(context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "key_keep_screen_on"
         private const val KEY_AUTO_CHECK_UPDATES = "key_auto_check_updates"
         private const val KEY_DOWNLOAD_CONCURRENCY = "key_download_concurrency"
+        private const val KEY_KIRMADA_THEME_UNLOCKED = "key_kirmada_theme_unlocked"
     }
 
     var isIncognito: Boolean
@@ -105,17 +118,6 @@ class AppPreferences(context: Context) {
         }
         set(value) = prefs.edit { putString(KEY_READING_DIRECTION, value.name) }
 
-    var defaultReaderMode: ReaderMode
-        get() {
-            val name = prefs.getString(KEY_DEFAULT_READER_MODE, ReaderMode.HORIZONTAL_PAGER.name)
-            return try {
-                ReaderMode.valueOf(name ?: ReaderMode.HORIZONTAL_PAGER.name)
-            } catch (_: Exception) {
-                ReaderMode.HORIZONTAL_PAGER
-            }
-        }
-        set(value) = prefs.edit { putString(KEY_DEFAULT_READER_MODE, value.name) }
-
     var isPrivacyModeEnabled: Boolean
         get() = prefs.getBoolean(KEY_PRIVACY_MODE, false)
         set(value) = prefs.edit { putBoolean(KEY_PRIVACY_MODE, value) }
@@ -130,6 +132,17 @@ class AppPreferences(context: Context) {
             }
         }
         set(value) = prefs.edit { putString(KEY_THEME_MODE, value.name) }
+
+    var appColorTheme: AppColorTheme
+        get() {
+            val name = prefs.getString(KEY_COLOR_THEME, AppColorTheme.DYNAMIC.name)
+            return try {
+                AppColorTheme.valueOf(name ?: AppColorTheme.DYNAMIC.name)
+            } catch (_: Exception) {
+                AppColorTheme.DYNAMIC
+            }
+        }
+        set(value) = prefs.edit { putString(KEY_COLOR_THEME, value.name) }
 
     var isDynamicColorEnabled: Boolean
         get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
@@ -172,5 +185,10 @@ class AppPreferences(context: Context) {
     var downloadConcurrency: Int
         get() = prefs.getInt(KEY_DOWNLOAD_CONCURRENCY, 5)
         set(value) = prefs.edit { putInt(KEY_DOWNLOAD_CONCURRENCY, value.coerceIn(1, 20)) }
+
+    /** Whether the secret "Kirmada Ember" color theme has been unlocked (7 taps on the version). */
+    var isKirmadaThemeUnlocked: Boolean
+        get() = prefs.getBoolean(KEY_KIRMADA_THEME_UNLOCKED, false)
+        set(value) = prefs.edit { putBoolean(KEY_KIRMADA_THEME_UNLOCKED, value) }
 }
 

@@ -61,6 +61,7 @@ import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
+import com.xbrutal.kirmada.ui.components.KirmadaEyes
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -289,12 +290,17 @@ fun BrowseScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = if (isFavFilter) Icons.Default.Favorite else Icons.Default.CloudOff,
-                            contentDescription = null,
-                            tint = if (isFavFilter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(40.dp)
-                        )
+                        if (isFavFilter) {
+                            // Easter egg: Kirmada peeks out of an empty favourites shelf
+                            KirmadaEyes(modifier = Modifier.width(132.dp).height(56.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(40.dp)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -305,6 +311,16 @@ fun BrowseScreen(
                             color = if (isFavFilter) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer,
                             textAlign = TextAlign.Center
                         )
+
+                        if (isFavFilter) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Even Kirmada found nothing here… for now.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
 
                         if (!isFavFilter) {
                             Spacer(modifier = Modifier.height(16.dp))
@@ -325,6 +341,47 @@ fun BrowseScreen(
                                 Text(text = "Retry Request", fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                }
+            }
+        } else if (filteredList.isEmpty()) {
+            // Easter egg: eyes in the dark when a search / filter returns nothing
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        KirmadaEyes(modifier = Modifier.width(148.dp).height(62.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = if (uiState.searchQuery.isNotBlank()) {
+                                "Even Kirmada found nothing for \"${uiState.searchQuery.trim()}\"."
+                            } else {
+                                "The shadows are empty… for now."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try another source, clear the filters, or search a different title.",
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

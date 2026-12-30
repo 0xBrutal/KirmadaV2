@@ -10,9 +10,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.xbrutal.core.Manga.MangaGenre
 import com.xbrutal.core.Manga.MangaSources
 import com.xbrutal.core.Utils.DNSOptions
+import com.xbrutal.kirmada.data.preferences.AppColorTheme
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.AppThemeMode
-import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.utils.GenreProvider
 
@@ -43,13 +43,13 @@ class AppState(private val preferences: AppPreferences? = null) {
     var themeMode by mutableStateOf(preferences?.themeMode ?: AppThemeMode.SYSTEM)
         private set
 
+    var appColorTheme by mutableStateOf(preferences?.appColorTheme ?: AppColorTheme.DYNAMIC)
+        private set
+
     var isDynamicColorEnabled by mutableStateOf(preferences?.isDynamicColorEnabled ?: true)
         private set
 
     var isOledPureBlackEnabled by mutableStateOf(preferences?.isOledPureBlackEnabled ?: false)
-        private set
-
-    var readerOrientation by mutableStateOf(preferences?.readerOrientation ?: ReaderOrientation.SYSTEM)
         private set
 
     var startupTab by mutableStateOf(preferences?.startupTab ?: StartupTab.HOME)
@@ -59,6 +59,9 @@ class AppState(private val preferences: AppPreferences? = null) {
         private set
 
     var isAutoCheckUpdatesEnabled by mutableStateOf(preferences?.isAutoCheckUpdatesEnabled ?: true)
+        private set
+
+    var isKirmadaThemeUnlocked by mutableStateOf(preferences?.isKirmadaThemeUnlocked ?: false)
         private set
 
     var activeFilter by mutableStateOf("Trending")
@@ -99,6 +102,11 @@ class AppState(private val preferences: AppPreferences? = null) {
         preferences?.themeMode = mode
     }
 
+    fun updateAppColorTheme(theme: AppColorTheme) {
+        appColorTheme = theme
+        preferences?.appColorTheme = theme
+    }
+
     fun toggleDynamicColor() {
         val newValue = !isDynamicColorEnabled
         isDynamicColorEnabled = newValue
@@ -109,11 +117,6 @@ class AppState(private val preferences: AppPreferences? = null) {
         val newValue = !isOledPureBlackEnabled
         isOledPureBlackEnabled = newValue
         preferences?.isOledPureBlackEnabled = newValue
-    }
-
-    fun updateReaderOrientation(orientation: ReaderOrientation) {
-        readerOrientation = orientation
-        preferences?.readerOrientation = orientation
     }
 
     fun updateStartupTab(tab: StartupTab) {
@@ -131,6 +134,14 @@ class AppState(private val preferences: AppPreferences? = null) {
         val newValue = !isAutoCheckUpdatesEnabled
         isAutoCheckUpdatesEnabled = newValue
         preferences?.isAutoCheckUpdatesEnabled = newValue
+    }
+
+    /** Unlocks the secret Kirmada Ember theme. Returns true the first time it is unlocked. */
+    fun unlockKirmadaTheme(): Boolean {
+        if (isKirmadaThemeUnlocked) return false
+        isKirmadaThemeUnlocked = true
+        preferences?.isKirmadaThemeUnlocked = true
+        return true
     }
 
     fun updateActiveFilter(filter: String) {

@@ -54,6 +54,7 @@ import com.xbrutal.kirmada.data.db.HistoryEntity
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.data.sync.HistorySyncManager
 import com.xbrutal.kirmada.ui.components.HistoryCardStatus
+import com.xbrutal.kirmada.ui.components.KirmadaEyes
 import com.xbrutal.kirmada.ui.components.MangaCard
 import com.xbrutal.kirmada.ui.components.MangaCardVariant
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
@@ -225,12 +226,8 @@ fun HomeScreen(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
+                        // Easter egg: eyes in the dark instead of a plain icon
+                        KirmadaEyes(modifier = Modifier.fillMaxWidth(0.5f).height(60.dp))
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "No reading history yet.\nStart reading any manga to track your progress!",
@@ -238,6 +235,13 @@ fun HomeScreen(
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Even Kirmada has nothing on you yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                         )
                     }
                 }
