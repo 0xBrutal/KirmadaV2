@@ -1,3 +1,5 @@
+![Kirmada V2](branding/readme_header.png)
+
 # Kirmada V2
 
 > **One experience. Multiple possibilities. Built for Android.**
@@ -85,3 +87,13 @@ Intended to be released under the **GNU General Public License v3.0 (GPL-3.0)**.
 *The next chapter starts here.*
 
 </div>
+
+## Branding & Easter Eggs
+
+All artwork is original — see [`branding/README.md`](branding/README.md) and [`branding/CREDITS.md`](branding/CREDITS.md).
+
+- **Kirmada Ember** — a hidden ink-and-ember colour theme. Open *About Kirmada V2* and tap the version line 7 times to unlock it in the App Theme Engine.
+- **Eyes in the dark** — Kirmada peeks out of empty search results, empty favourites and an empty reading history, blinking and glancing around.
+- **Long-press the logo** in the About dialog to make the eyes flare.
+
+Logos and previews can be regenerated with `python3 tools/branding/gen_icons.py` (add `--concept b` or `--concept c` to switch from the default Concept A).

@@ -13,8 +13,8 @@ android {
         applicationId = "com.xbrutal.kirmada"
         minSdk = 34
         targetSdk = 37
-        versionCode = 11
-        versionName = "2.1.5"
+        versionCode = 12
+        versionName = "2.2.0"
 
     }
 

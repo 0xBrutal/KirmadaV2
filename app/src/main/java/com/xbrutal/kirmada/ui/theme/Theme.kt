@@ -96,6 +96,7 @@ fun getThemeSeedColor(theme: AppColorTheme): Color {
         AppColorTheme.TEAL -> Color(0xFF006A6A)
         AppColorTheme.PINK -> Color(0xFF9B2562)
         AppColorTheme.AMBER -> Color(0xFF7B5800)
+        AppColorTheme.KIRMADA -> Color(0xFFFF5A1F)
     }
 }
 
@@ -232,6 +233,40 @@ fun KirmadaTheme(
                         primaryContainer = Color(0xFFFFDF9E),
                         onPrimaryContainer = Color(0xFF271900),
                         inversePrimary = Color(0xFFF8BD3C)
+                    )
+                }
+                // Secret theme: ink + ember, matching the Kirmada icon.
+                AppColorTheme.KIRMADA -> if (isDark) {
+                    DarkColorScheme.copy(
+                        primary = Color(0xFFFF9B4D),
+                        onPrimary = Color(0xFF3A1400),
+                        primaryContainer = Color(0xFF5C2500),
+                        onPrimaryContainer = Color(0xFFFFDCC4),
+                        secondary = Color(0xFFD9C2E8),
+                        onSecondary = Color(0xFF3B2846),
+                        secondaryContainer = Color(0xFF533C62),
+                        onSecondaryContainer = Color(0xFFF2DAFF),
+                        tertiary = Color(0xFFFFB4A8),
+                        onTertiary = Color(0xFF62110A),
+                        tertiaryContainer = Color(0xFF8A2A1E),
+                        onTertiaryContainer = Color(0xFFFFDAD4),
+                        inversePrimary = Color(0xFFB5450A)
+                    )
+                } else {
+                    LightColorScheme.copy(
+                        primary = Color(0xFFA83A0C),
+                        onPrimary = Color(0xFFFFFFFF),
+                        primaryContainer = Color(0xFFFFDBC8),
+                        onPrimaryContainer = Color(0xFF3A1200),
+                        secondary = Color(0xFF6E5773),
+                        onSecondary = Color(0xFFFFFFFF),
+                        secondaryContainer = Color(0xFFF6DDF8),
+                        onSecondaryContainer = Color(0xFF28132D),
+                        tertiary = Color(0xFF8F4A3C),
+                        onTertiary = Color(0xFFFFFFFF),
+                        tertiaryContainer = Color(0xFFFFDAD2),
+                        onTertiaryContainer = Color(0xFF3B0A02),
+                        inversePrimary = Color(0xFFFFB68F)
                     )
                 }
             }

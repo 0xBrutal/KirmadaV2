@@ -27,7 +27,8 @@ enum class AppColorTheme(val label: String) {
     ORANGE("Sunset Amber"),
     TEAL("Midnight Cyan"),
     PINK("Sakura Pink"),
-    AMBER("Golden Sun")
+    AMBER("Golden Sun"),
+    KIRMADA("Kirmada Ember") // secret: unlocked by tapping the version 7 times in About
 }
 
 enum class ReaderOrientation {
@@ -62,6 +63,7 @@ class AppPreferences(context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "key_keep_screen_on"
         private const val KEY_AUTO_CHECK_UPDATES = "key_auto_check_updates"
         private const val KEY_DOWNLOAD_CONCURRENCY = "key_download_concurrency"
+        private const val KEY_KIRMADA_THEME_UNLOCKED = "key_kirmada_theme_unlocked"
     }
 
     var isIncognito: Boolean
@@ -183,5 +185,10 @@ class AppPreferences(context: Context) {
     var downloadConcurrency: Int
         get() = prefs.getInt(KEY_DOWNLOAD_CONCURRENCY, 5)
         set(value) = prefs.edit { putInt(KEY_DOWNLOAD_CONCURRENCY, value.coerceIn(1, 20)) }
+
+    /** Whether the secret "Kirmada Ember" color theme has been unlocked (7 taps on the version). */
+    var isKirmadaThemeUnlocked: Boolean
+        get() = prefs.getBoolean(KEY_KIRMADA_THEME_UNLOCKED, false)
+        set(value) = prefs.edit { putBoolean(KEY_KIRMADA_THEME_UNLOCKED, value) }
 }
 

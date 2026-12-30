@@ -61,6 +61,9 @@ class AppState(private val preferences: AppPreferences? = null) {
     var isAutoCheckUpdatesEnabled by mutableStateOf(preferences?.isAutoCheckUpdatesEnabled ?: true)
         private set
 
+    var isKirmadaThemeUnlocked by mutableStateOf(preferences?.isKirmadaThemeUnlocked ?: false)
+        private set
+
     var activeFilter by mutableStateOf("Trending")
         private set
 
@@ -131,6 +134,14 @@ class AppState(private val preferences: AppPreferences? = null) {
         val newValue = !isAutoCheckUpdatesEnabled
         isAutoCheckUpdatesEnabled = newValue
         preferences?.isAutoCheckUpdatesEnabled = newValue
+    }
+
+    /** Unlocks the secret Kirmada Ember theme. Returns true the first time it is unlocked. */
+    fun unlockKirmadaTheme(): Boolean {
+        if (isKirmadaThemeUnlocked) return false
+        isKirmadaThemeUnlocked = true
+        preferences?.isKirmadaThemeUnlocked = true
+        return true
     }
 
     fun updateActiveFilter(filter: String) {
