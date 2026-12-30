@@ -92,7 +92,6 @@ import com.xbrutal.core.Manga.Manga
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.download.DownloadRepository
 import com.xbrutal.kirmada.data.preferences.AppPreferences
-import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.ReadingDirection
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.CloudflareResolverDialog
@@ -143,22 +142,6 @@ fun MangaReaderScreen(
         }
     }
 
-    // Reader Screen Orientation Lock preference
-    DisposableEffect(appPreferences.readerOrientation) {
-        val activity = context as? Activity
-        val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        if (activity != null) {
-            activity.requestedOrientation = when (appPreferences.readerOrientation) {
-                ReaderOrientation.SYSTEM -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                ReaderOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                ReaderOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            }
-        }
-        onDispose {
-            activity?.requestedOrientation = originalOrientation
-        }
-    }
-
     DisposableEffect(uiState.showControls) {
         val window = (view.context as? Activity)?.window
         if (window != null) {
@@ -187,7 +170,6 @@ fun MangaReaderScreen(
         viewModel.initReader(
             manga,
             chapterUrl,
-            defaultMode = appPreferences.defaultReaderMode,
             chapterTitle = chapterTitle,
             downloadRepository = downloadRepository
         )
@@ -641,7 +623,7 @@ fun MangaReaderScreen(
                         ReaderMode.entries.forEachIndexed { index, mode ->
                             SegmentedButton(
                                 selected = uiState.readerMode == mode,
-                                onClick = { viewModel.updateReaderMode(mode, appPreferences) },
+                                onClick = { viewModel.updateReaderMode(mode) },
                                 shape = SegmentedButtonDefaults.itemShape(index, ReaderMode.entries.size)
                             ) {
                                 Text(

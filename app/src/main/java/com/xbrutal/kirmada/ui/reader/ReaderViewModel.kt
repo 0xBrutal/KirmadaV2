@@ -45,8 +45,7 @@ class ReaderViewModel : ViewModel() {
     fun loadPreferences(appPreferences: AppPreferences) {
         _uiState.update {
             it.copy(
-                readingDirection = appPreferences.readingDirection,
-                readerMode = appPreferences.defaultReaderMode
+                readingDirection = appPreferences.readingDirection
             )
         }
     }
@@ -59,14 +58,13 @@ class ReaderViewModel : ViewModel() {
         manga: Manga,
         chapterUrl: String,
         savedPage: Int = 0,
-        defaultMode: ReaderMode? = null,
         chapterTitle: String = "",
         downloadRepository: DownloadRepository? = null
     ) {
         val initialMode = when (manga.type) {
             MangaType.NOVEL -> ReaderMode.NOVEL_TEXT
             MangaType.MANHWA -> ReaderMode.WEBTOON_VERTICAL
-            else -> defaultMode ?: _uiState.value.readerMode
+            else -> ReaderMode.HORIZONTAL_PAGER
         }
         lastChapterTitle = chapterTitle
         lastRepository = downloadRepository ?: lastRepository
@@ -224,8 +222,7 @@ class ReaderViewModel : ViewModel() {
         _uiState.update { it.copy(novelFontSize = fontSize) }
     }
 
-    fun updateReaderMode(mode: ReaderMode, appPreferences: AppPreferences? = null) {
-        appPreferences?.defaultReaderMode = mode
+    fun updateReaderMode(mode: ReaderMode) {
         _uiState.update { it.copy(readerMode = mode) }
     }
 

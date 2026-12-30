@@ -3,11 +3,14 @@ package com.xbrutal.kirmada.ui.more
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,9 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -34,7 +38,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -62,9 +65,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
@@ -72,14 +78,14 @@ import com.google.gson.reflect.TypeToken
 import com.xbrutal.core.Utils.DNSOptions
 import com.xbrutal.kirmada.data.db.AppDatabase
 import com.xbrutal.kirmada.data.db.HistoryEntity
+import com.xbrutal.kirmada.data.preferences.AppColorTheme
 import com.xbrutal.kirmada.data.preferences.AppPreferences
 import com.xbrutal.kirmada.data.preferences.AppThemeMode
-import com.xbrutal.kirmada.data.preferences.ReaderOrientation
 import com.xbrutal.kirmada.data.preferences.StartupTab
 import com.xbrutal.kirmada.data.repository.MangaRepository
 import com.xbrutal.kirmada.ui.components.ModeSwitcherHeader
-import com.xbrutal.kirmada.ui.reader.ReaderMode
 import com.xbrutal.kirmada.ui.state.AppState
+import com.xbrutal.kirmada.ui.theme.getThemeSeedColor
 import com.xbrutal.kirmada.utils.CloudflareTokenManager
 import com.xbrutal.kirmada.utils.UpdateCheckResult
 import com.xbrutal.kirmada.utils.UpdateInfo
@@ -124,12 +130,9 @@ fun MoreScreen(
     var showDnsDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showStartupTabDialog by remember { mutableStateOf(false) }
-    var showOrientationDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showClearCloudflareDialog by remember { mutableStateOf(false) }
-    var showReaderModeDialog by remember { mutableStateOf(false) }
-    var currentReaderMode by remember { mutableStateOf(appPreferences.defaultReaderMode) }
     var cacheSizeStr by remember { mutableStateOf(getFormattedCacheSize(context)) }
     var downloadConcurrency by remember { mutableIntStateOf(appPreferences.downloadConcurrency) }
 
@@ -220,228 +223,256 @@ fun MoreScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
+            // Section 1: SAFETY & NETWORK
             item {
                 Text(
                     text = "SAFETY & NETWORK",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
 
-                SettingToggleItem(
-                    title = "Incognito Mode",
-                    subtitle = "Pause saving reading history and progress",
-                    icon = Icons.Default.VisibilityOff,
-                    checked = appState.isIncognito,
-                    onCheckedChange = { appState.toggleIncognito() }
-                )
+                SettingSectionCard {
+                    SettingToggleItem(
+                        title = "Incognito Mode",
+                        subtitle = "Pause saving reading history & progress",
+                        icon = Icons.Default.VisibilityOff,
+                        checked = appState.isIncognito,
+                        onCheckedChange = { appState.toggleIncognito() }
+                    )
 
-                SettingToggleItem(
-                    title = "Privacy Mode (Secure Screen)",
-                    subtitle = "Block screenshots, screen recording, and recents preview",
-                    icon = Icons.Default.Lock,
-                    checked = appState.isPrivacyModeEnabled,
-                    onCheckedChange = { appState.togglePrivacyMode() }
-                )
+                    CompactDivider()
 
-                SettingToggleItem(
-                    title = "18+ / NSFW Content Filter",
-                    subtitle = "Filter mature content across Home & Browse",
-                    icon = Icons.Default.Shield,
-                    checked = appState.isNsfwEnabled,
-                    onCheckedChange = { appState.toggleNsfw() }
-                )
+                    SettingToggleItem(
+                        title = "Privacy Screen Mode",
+                        subtitle = "Block screenshots & recents preview",
+                        icon = Icons.Default.Lock,
+                        checked = appState.isPrivacyModeEnabled,
+                        onCheckedChange = { appState.togglePrivacyMode() }
+                    )
 
-                val dnsSubtitle = when (appState.dnsOption) {
-                    DNSOptions.SYSTEM -> "System Default DNS"
-                    DNSOptions.GOOGLE -> "Google DNS over HTTPS (8.8.8.8)"
-                    DNSOptions.CLOUDFLARE -> "Cloudflare DNS over HTTPS (1.1.1.1)"
+                    CompactDivider()
+
+                    SettingToggleItem(
+                        title = "18+ / NSFW Filter",
+                        subtitle = "Filter mature content across Home & Browse",
+                        icon = Icons.Default.Shield,
+                        checked = appState.isNsfwEnabled,
+                        onCheckedChange = { appState.toggleNsfw() }
+                    )
+
+                    CompactDivider()
+
+                    val dnsSubtitle = when (appState.dnsOption) {
+                        DNSOptions.SYSTEM -> "System Default DNS"
+                        DNSOptions.GOOGLE -> "Google DoH (8.8.8.8)"
+                        DNSOptions.CLOUDFLARE -> "Cloudflare DoH (1.1.1.1)"
+                    }
+
+                    SettingSimpleItem(
+                        title = "DNS over HTTPS / Resolver",
+                        subtitle = dnsSubtitle,
+                        icon = Icons.Default.Dns,
+                        onClick = { showDnsDialog = true }
+                    )
+
+                    CompactDivider()
+
+                    SettingSimpleItem(
+                        title = "Reset Cloudflare Clearance",
+                        subtitle = "Clear saved cf_clearance & tokens if IP/network changed",
+                        icon = Icons.Default.VpnKey,
+                        onClick = { showClearCloudflareDialog = true }
+                    )
                 }
 
-                SettingSimpleItem(
-                    title = "DNS over HTTPS / Resolver",
-                    subtitle = dnsSubtitle,
-                    icon = Icons.Default.Dns,
-                    onClick = { showDnsDialog = true }
-                )
-
-                SettingSimpleItem(
-                    title = "Reset Cloudflare Clearance & Tokens",
-                    subtitle = "Clears saved cf_clearance cookies & session tokens across all sources. Use if network/IP changed.",
-                    icon = Icons.Default.VpnKey,
-                    onClick = { showClearCloudflareDialog = true }
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
 
+            // Section 2: APPEARANCE & READER
             item {
                 Text(
                     text = "APPEARANCE & READER",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
 
-                val themeSummary = buildString {
-                    append(appState.themeMode.name.lowercase().replaceFirstChar { it.uppercase() })
-                    if (appState.isDynamicColorEnabled) append(" • Dynamic Color")
-                    if (appState.isOledPureBlackEnabled) append(" • OLED Pure Black")
+                SettingSectionCard {
+                    val themeSummary = buildString {
+                        append(appState.themeMode.name.lowercase().replaceFirstChar { it.uppercase() })
+                        append(" • ")
+                        append(appState.appColorTheme.label)
+                        if (appState.isOledPureBlackEnabled) append(" • OLED Black")
+                    }
+
+                    SettingSimpleItem(
+                        title = "App Theme Engine",
+                        subtitle = themeSummary,
+                        icon = Icons.Default.Palette,
+                        onClick = { showThemeDialog = true }
+                    )
+
+                    CompactDivider()
+
+                    val startupTabSummary = "Default launch tab: ${appState.startupTab.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                    SettingSimpleItem(
+                        title = "Default Startup Screen",
+                        subtitle = startupTabSummary,
+                        icon = Icons.Default.Home,
+                        onClick = { showStartupTabDialog = true }
+                    )
+
+                    CompactDivider()
+
+                    SettingToggleItem(
+                        title = "Keep Screen On",
+                        subtitle = "Prevent screen timeout while reading manga or webtoons",
+                        icon = Icons.Default.DisplaySettings,
+                        checked = appState.isKeepScreenOnEnabled,
+                        onCheckedChange = { appState.toggleKeepScreenOn() }
+                    )
                 }
 
-                SettingSimpleItem(
-                    title = "App Theme Engine",
-                    subtitle = themeSummary,
-                    icon = Icons.Default.Palette,
-                    onClick = { showThemeDialog = true }
-                )
-
-                val startupTabSummary = "Default launch tab: ${appState.startupTab.name.lowercase().replaceFirstChar { it.uppercase() }}"
-                SettingSimpleItem(
-                    title = "Default Startup Screen",
-                    subtitle = startupTabSummary,
-                    icon = Icons.Default.Home,
-                    onClick = { showStartupTabDialog = true }
-                )
-
-                val readerModeSubtitle = when (currentReaderMode) {
-                    ReaderMode.HORIZONTAL_PAGER -> "Horizontal Pager / Single Page Swipe Mode"
-                    ReaderMode.WEBTOON_VERTICAL -> "Vertical Scroll / Webtoon Continuous Mode"
-                    ReaderMode.NOVEL_TEXT -> "Novel / Clean Text Mode"
-                }
-
-                SettingSimpleItem(
-                    title = "Reader Reading Mode",
-                    subtitle = readerModeSubtitle,
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    onClick = { showReaderModeDialog = true }
-                )
-
-                val orientationSummary = "Lock orientation: ${appState.readerOrientation.name.lowercase().replaceFirstChar { it.uppercase() }}"
-                SettingSimpleItem(
-                    title = "Reader Screen Orientation",
-                    subtitle = orientationSummary,
-                    icon = Icons.Default.ScreenRotation,
-                    onClick = { showOrientationDialog = true }
-                )
-
-                SettingToggleItem(
-                    title = "Keep Screen On",
-                    subtitle = "Prevent screen timeout while reading manga or webtoons",
-                    icon = Icons.Default.DisplaySettings,
-                    checked = appState.isKeepScreenOnEnabled,
-                    onCheckedChange = { appState.toggleKeepScreenOn() }
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
 
+            // Section 3: STORAGE & BACKUP
             item {
                 Text(
-                    text = "STORAGE & ABOUT",
+                    text = "STORAGE & BACKUP",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
 
-                SettingSimpleItem(
-                    title = "Clear Image Cache",
-                    subtitle = "$cacheSizeStr cached image files • Tap to clean disk space",
-                    icon = Icons.Default.Delete,
-                    onClick = { showClearCacheDialog = true }
-                )
+                SettingSectionCard {
+                    SettingSimpleItem(
+                        title = "Clear Image Cache",
+                        subtitle = "$cacheSizeStr cached image files • Tap to clean disk space",
+                        icon = Icons.Default.Delete,
+                        onClick = { showClearCacheDialog = true }
+                    )
 
-                val concurrencyOptions = remember { listOf(2, 5, 10, 20) }
-                val currentIndex = concurrencyOptions.indexOf(downloadConcurrency).let { if (it >= 0) it else 1 }
+                    CompactDivider()
 
-                SettingSliderItem(
-                    title = "Page Download Concurrency",
-                    subtitle = "$downloadConcurrency parallel page request(s)",
-                    icon = Icons.Default.CloudDownload,
-                    value = currentIndex.toFloat(),
-                    valueRange = 0f..3f,
-                    steps = 2,
-                    onValueChange = { newValue ->
-                        val index = kotlin.math.round(newValue).toInt().coerceIn(0, 3)
-                        val selectedVal = concurrencyOptions[index]
-                        downloadConcurrency = selectedVal
-                        appPreferences.downloadConcurrency = selectedVal
-                    }
-                )
+                    val concurrencyOptions = remember { listOf(2, 5, 10, 20) }
+                    val currentIndex = concurrencyOptions.indexOf(downloadConcurrency).let { if (it >= 0) it else 1 }
 
-                SettingSimpleItem(
-                    title = "Export History (.json)",
-                    subtitle = "Save history backup to a JSON file using SAF",
-                    icon = Icons.Default.FileDownload,
-                    onClick = { exportHistoryLauncher.launch("kirmada_history.json") }
-                )
+                    SettingSliderItem(
+                        title = "Page Download Concurrency",
+                        subtitle = "$downloadConcurrency parallel page request(s)",
+                        icon = Icons.Default.CloudDownload,
+                        value = currentIndex.toFloat(),
+                        valueRange = 0f..3f,
+                        steps = 2,
+                        onValueChange = { newValue ->
+                            val index = kotlin.math.round(newValue).toInt().coerceIn(0, 3)
+                            val selectedVal = concurrencyOptions[index]
+                            downloadConcurrency = selectedVal
+                            appPreferences.downloadConcurrency = selectedVal
+                        }
+                    )
 
-                SettingSimpleItem(
-                    title = "Import History (.json)",
-                    subtitle = "Restore history from a JSON backup file using SAF",
-                    icon = Icons.Default.FileUpload,
-                    onClick = { importHistoryLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
-                )
+                    CompactDivider()
 
-                SettingSimpleItem(
-                    title = "Clear Database History",
-                    subtitle = "Delete saved reading progress from local database",
-                    icon = Icons.Default.CleaningServices,
-                    onClick = { showClearHistoryDialog = true }
+                    SettingSimpleItem(
+                        title = "Export History (.json)",
+                        subtitle = "Save history backup to a JSON file using SAF",
+                        icon = Icons.Default.FileDownload,
+                        onClick = { exportHistoryLauncher.launch("kirmada_history.json") }
+                    )
+
+                    CompactDivider()
+
+                    SettingSimpleItem(
+                        title = "Import History (.json)",
+                        subtitle = "Restore history from a JSON backup file using SAF",
+                        icon = Icons.Default.FileUpload,
+                        onClick = { importHistoryLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+                    )
+
+                    CompactDivider()
+
+                    SettingSimpleItem(
+                        title = "Clear Database History",
+                        subtitle = "Delete saved reading progress from local database",
+                        icon = Icons.Default.CleaningServices,
+                        onClick = { showClearHistoryDialog = true }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            // Section 4: APP UPDATES & ABOUT
+            item {
+                Text(
+                    text = "UPDATES & ABOUT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
 
                 val currentVersionStr = "Version ${UpdateManager.getAppVersionName(context)}"
 
-                SettingSimpleItem(
-                    title = "Check for Updates",
-                    subtitle = if (isCheckingUpdate) "Checking GitHub Releases..." else "$currentVersionStr • Tap to check for updates",
-                    icon = Icons.Default.SystemUpdate,
-                    onClick = {
-                        if (isCheckingUpdate) return@SettingSimpleItem
-                        isCheckingUpdate = true
-                        coroutineScope.launch {
-                            val result = UpdateManager.checkForUpdates(context)
-                            isCheckingUpdate = false
-                            when (result) {
-                                is UpdateCheckResult.UpdateAvailable -> {
-                                    updateInfo = result.updateInfo
-                                    showUpdateDialog = true
-                                }
-                                is UpdateCheckResult.UpToDate -> {
-                                    Toast.makeText(context, "Kirmada is up to date! (v${result.currentVersion})", Toast.LENGTH_SHORT).show()
-                                }
-                                is UpdateCheckResult.Error -> {
-                                    Toast.makeText(context, result.userMessage, Toast.LENGTH_LONG).show()
+                SettingSectionCard {
+                    SettingSimpleItem(
+                        title = "Check for Updates",
+                        subtitle = if (isCheckingUpdate) "Checking GitHub Releases..." else "$currentVersionStr • Tap to check for updates",
+                        icon = Icons.Default.SystemUpdate,
+                        onClick = {
+                            if (isCheckingUpdate) return@SettingSimpleItem
+                            isCheckingUpdate = true
+                            coroutineScope.launch {
+                                val result = UpdateManager.checkForUpdates(context)
+                                isCheckingUpdate = false
+                                when (result) {
+                                    is UpdateCheckResult.UpdateAvailable -> {
+                                        updateInfo = result.updateInfo
+                                        showUpdateDialog = true
+                                    }
+                                    is UpdateCheckResult.UpToDate -> {
+                                        Toast.makeText(context, "Kirmada is up to date! (v${result.currentVersion})", Toast.LENGTH_SHORT).show()
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        Toast.makeText(context, result.userMessage, Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             }
                         }
-                    }
-                )
+                    )
 
-                SettingToggleItem(
-                    title = "Auto-Check Updates on Launch",
-                    subtitle = "Automatically check for new GitHub releases on app startup",
-                    icon = Icons.Default.CloudDownload,
-                    checked = appState.isAutoCheckUpdatesEnabled,
-                    onCheckedChange = { appState.toggleAutoCheckUpdates() }
-                )
+                    CompactDivider()
 
-                SettingSimpleItem(
-                    title = "About Kirmada",
-                    subtitle = "$currentVersionStr • Built with Material 3 & Jetpack Compose",
-                    icon = Icons.Default.Info,
-                    onClick = { showGitHubRedirectDialog = true }
-                )
+                    SettingToggleItem(
+                        title = "Auto-Check Updates on Launch",
+                        subtitle = "Automatically check for new GitHub releases on app startup",
+                        icon = Icons.Default.CloudDownload,
+                        checked = appState.isAutoCheckUpdatesEnabled,
+                        onCheckedChange = { appState.toggleAutoCheckUpdates() }
+                    )
+
+                    CompactDivider()
+
+                    SettingSimpleItem(
+                        title = "About Kirmada V2",
+                        subtitle = "$currentVersionStr • Developed by 0xBrutal",
+                        icon = Icons.Default.Info,
+                        onClick = { showGitHubRedirectDialog = true }
+                    )
+                }
             }
         }
     }
 
-    // GitHub Redirection Dialog
+    // Rich About Kirmada & Developer Dialog
     if (showGitHubRedirectDialog) {
         AlertDialog(
             onDismissRequest = { showGitHubRedirectDialog = false },
@@ -452,8 +483,65 @@ fun MoreScreen(
                     tint = MaterialTheme.colorScheme.primary
                 )
             },
-            title = { Text("Visit Kirmada on GitHub?", fontWeight = FontWeight.Bold) },
-            text = { Text("Would you like to open https://github.com/0xBrutal/KirmadaV2 in your web browser?") },
+            title = { Text("About Kirmada V2", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Kirmada V2",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "One experience. Multiple possibilities. Built for Android.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Developer: ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "0xBrutal",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "GitHub: https://github.com/0xBrutal",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "A high-performance open-source Android reader designed for smooth manga discovery, reading, offline downloads, custom base color themes, and DNS-over-HTTPS privacy.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Open Source (GNU GPL-3.0 License)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -464,12 +552,12 @@ fun MoreScreen(
                         context.startActivity(intent)
                     }
                 ) {
-                    Text("Open GitHub")
+                    Text("Visit GitHub (0xBrutal)")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showGitHubRedirectDialog = false }) {
-                    Text("Cancel")
+                    Text("Close")
                 }
             }
         )
@@ -566,7 +654,7 @@ fun MoreScreen(
         )
     }
 
-    // App Theme Dialog
+    // App Theme & Base Color Dialog
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -578,7 +666,7 @@ fun MoreScreen(
                 )
             },
             title = {
-                Text("App Theme Settings", fontWeight = FontWeight.Bold)
+                Text("App Theme Engine", fontWeight = FontWeight.Bold)
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -599,7 +687,7 @@ fun MoreScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .height(40.dp)
                                 .selectable(
                                     selected = appState.themeMode == mode,
                                     onClick = { appState.updateThemeMode(mode) },
@@ -611,14 +699,60 @@ fun MoreScreen(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(start = 10.dp)
+                                modifier = Modifier.padding(start = 8.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider()
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "BASE COLOR PALETTE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        AppColorTheme.entries.take(5).forEach { colorTheme ->
+                            ColorSwatchItem(
+                                colorTheme = colorTheme,
+                                isSelected = appState.appColorTheme == colorTheme,
+                                onClick = { appState.updateAppColorTheme(colorTheme) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        AppColorTheme.entries.drop(5).forEach { colorTheme ->
+                            ColorSwatchItem(
+                                colorTheme = colorTheme,
+                                isSelected = appState.appColorTheme == colorTheme,
+                                onClick = { appState.updateAppColorTheme(colorTheme) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = appState.appColorTheme.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
                         modifier = Modifier
@@ -627,13 +761,13 @@ fun MoreScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Dynamic Color (Material You)", fontWeight = FontWeight.SemiBold)
-                            Text("Use Monet wallpapers palette on Android 12+", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Dynamic Color (Monet)", fontWeight = FontWeight.SemiBold)
+                            Text("Use system wallpaper colors on Android 12+", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = appState.isDynamicColorEnabled, onCheckedChange = { appState.toggleDynamicColor() })
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier
@@ -643,7 +777,7 @@ fun MoreScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("OLED Pure Black Mode", fontWeight = FontWeight.SemiBold)
-                            Text("Use true black (#000000) for AMOLED screens in dark mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("True black (#000000) for AMOLED dark mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = appState.isOledPureBlackEnabled, onCheckedChange = { appState.toggleOledPureBlack() })
                     }
@@ -706,59 +840,6 @@ fun MoreScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showStartupTabDialog = false }) { Text("Close") }
-            }
-        )
-    }
-
-    // Reader Orientation Dialog
-    if (showOrientationDialog) {
-        AlertDialog(
-            onDismissRequest = { showOrientationDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.ScreenRotation,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Reader Screen Orientation", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-                    ReaderOrientation.entries.forEach { orientation ->
-                        val label = when (orientation) {
-                            ReaderOrientation.SYSTEM -> "System Sensor (Auto-rotate)"
-                            ReaderOrientation.PORTRAIT -> "Force Portrait"
-                            ReaderOrientation.LANDSCAPE -> "Force Landscape"
-                        }
-                        val isSelected = appState.readerOrientation == orientation
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .selectable(
-                                    selected = isSelected,
-                                    onClick = {
-                                        appState.updateReaderOrientation(orientation)
-                                        showOrientationDialog = false
-                                    },
-                                    role = Role.RadioButton
-                                )
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = isSelected, onClick = null)
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(start = 12.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showOrientationDialog = false }) { Text("Close") }
             }
         )
     }
@@ -905,75 +986,7 @@ fun MoreScreen(
         )
     }
 
-    // Reader Mode Selection Dialog
-    if (showReaderModeDialog) {
-        AlertDialog(
-            onDismissRequest = { showReaderModeDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    text = "Select Default Reading Mode",
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup()
-                ) {
-                    ReaderMode.entries.forEach { mode ->
-                        val optionText = when (mode) {
-                            ReaderMode.HORIZONTAL_PAGER -> "Manga (Horizontal Pager)"
-                            ReaderMode.WEBTOON_VERTICAL -> "Webtoon (Vertical Scroll)"
-                            ReaderMode.NOVEL_TEXT -> "Novel (Clean Text)"
-                        }
 
-                        val isSelected = currentReaderMode == mode
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .selectable(
-                                    selected = isSelected,
-                                    onClick = {
-                                        appPreferences.defaultReaderMode = mode
-                                        currentReaderMode = mode
-                                        showReaderModeDialog = false
-                                    },
-                                    role = Role.RadioButton
-                                )
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null
-                            )
-                            Text(
-                                text = optionText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(start = 12.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showReaderModeDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
 
     // Clear Cloudflare Clearance & Tokens Dialog
     if (showClearCloudflareDialog) {
@@ -1002,6 +1015,60 @@ fun MoreScreen(
 }
 
 @Composable
+private fun ColorSwatchItem(
+    colorTheme: AppColorTheme,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val color = getThemeSeedColor(colorTheme)
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(color)
+            .clickable { onClick() }
+            .then(
+                if (isSelected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = colorTheme.label,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingSectionCard(
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+fun CompactDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 14.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+    )
+}
+
+@Composable
 fun SettingToggleItem(
     title: String,
     subtitle: String,
@@ -1009,48 +1076,41 @@ fun SettingToggleItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .padding(horizontal = 12.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
             )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 
@@ -1061,43 +1121,35 @@ fun SettingSimpleItem(
     icon: ImageVector,
     onClick: () -> Unit = {}
 ) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
-            )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -1112,60 +1164,50 @@ fun SettingSliderItem(
     steps: Int,
     onValueChange: (Float) -> Unit
 ) {
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Column(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Slider(
-                value = value,
-                onValueChange = onValueChange,
-                valueRange = valueRange,
-                steps = steps,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-            )
-        }
+                .padding(horizontal = 4.dp)
+        )
     }
 }
-
-
